@@ -1,5 +1,13 @@
 # Changelog
 
+## Recent changes (November 2026)
+
+- **Header icons are SVG.** Sign in, Create account, Orders, Track, Cart, Sign out and the Favourites chip use inline SVG icons that follow the text colour and look the same on every device.
+- **Realistic demo pictures** for 17 products that had flat graphics: generic studio-style images with plain labels and no brand names or logos. They are demo pictures, to be replaced by real photos.
+- **Up to three bank accounts** for pay-before-delivery (for example PalmPay and Opay). Checkout and the order confirmation list every account; the admin edits them under Store settings. An account saved the old single way keeps working. The audit log keeps only the last four digits.
+- **Rounder info cards** on the home page (24px corners), and the cards no longer cover the scrolling ticker.
+- **Stylesheets no longer go stale** after a deploy (see Performance and operations).
+
 ## Premium polish
 
 ### Look and feel
@@ -34,7 +42,7 @@
 ### Performance and operations
 - Optional real product photos: drop `<id>.webp` into `apps/web/static/products/` and it replaces that product's drawing.
 - The Render health check now uses `/api/ready`, which runs a constant-time database ping (it no longer loads every order).
-- Static files are cached for a day and revalidated; pages and the API are never cached.
+- CSS and JavaScript are re-checked with the server on every visit (the ETag makes that a cheap 304), so a deploy shows up straight away. Fonts and images are cached for a day; pages and the API are never cached.
 - `/api/ready` checks that the data store answers, for monitoring.
 
 ### Search and sharing
