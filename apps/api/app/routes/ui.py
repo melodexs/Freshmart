@@ -134,7 +134,7 @@ async def home(request: Request):
         free_delivery_up_to=config.FREE_DELIVERY_UP_TO,
         areas=await catalogue.delivery_areas(),
         bank=await catalogue.bank_details(),
-        monnify_ready=monnify.is_ready(),
+        monnify_ready=await monnify.offered(),
         contact_phone=await db.get_setting("contact_phone", ""),
         social_links=social.public_links(await db.get_setting("social", {})),
         whatsapp=whatsapp_link(
@@ -286,7 +286,7 @@ async def product_page(request: Request, product_id: str):
         free_delivery_up_to=config.FREE_DELIVERY_UP_TO,
         areas=await catalogue.delivery_areas(),
         bank=await catalogue.bank_details(),
-        monnify_ready=monnify.is_ready(),
+        monnify_ready=await monnify.offered(),
         contact_phone=await db.get_setting("contact_phone", ""),
         social_links=social.public_links(await db.get_setting("social", {})),
         whatsapp=whatsapp_link(

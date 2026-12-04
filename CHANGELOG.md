@@ -2,6 +2,11 @@
 
 ## December 2026
 
+- **Pay Before Delivery can be a plain bank transfer.** A new admin setting, `monnifyOffered`,
+  stops the storefront offering a Monnify one-time account and shows the store's own bank details
+  instead. The gateway stays configured, so webhooks and orders that already have an account keep
+  working; only the customer-facing offer stops. Pay on Delivery is unchanged.
+
 - **Free delivery up to ₦15,000 of goods.** Delivery is charged only when the goods subtotal is
   strictly above ₦15,000; a basket of exactly ₦15,000 is still delivered free. The threshold
   looks at the goods, not the discounted total, and the area fees are unchanged. The server

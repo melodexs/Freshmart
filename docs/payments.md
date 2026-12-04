@@ -1,8 +1,14 @@
 # Payments (Monnify bank transfer)
 
-Pay-before-delivery orders can be paid by a one-time bank transfer account from Monnify. Pay on
-Delivery and the store's own static bank details are unchanged and still work when Monnify is not
-configured.
+Pay-before-delivery orders can be paid by a one-time bank transfer account from Monnify, or by a
+plain transfer to the store's own bank details. Pay on Delivery is unchanged.
+
+Which one a new order gets is decided by the store, not the browser. `monnifyOffered` (admin
+setting, default on) stops the storefront offering a Monnify account: new pay-before orders then
+show the store's bank details and wait for a human to confirm the money. The gateway stays
+configured, so a webhook or a verification for an order that already has an account keeps working,
+and orders with an existing account can still be reissued. With no bank account set and the offer
+off, pay-before-delivery is not offered at all.
 
 ## The flow
 

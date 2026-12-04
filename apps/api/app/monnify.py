@@ -31,7 +31,7 @@ import weakref
 
 from fastapi.concurrency import run_in_threadpool
 
-from . import config
+from . import config, db
 
 TIMEOUT_SECONDS = 30
 # Monnify's sandbox sits behind Cloudflare, which rejects requests that identify themselves as
@@ -89,6 +89,18 @@ class MonnifyError(Exception):
 def is_ready() -> bool:
     """True when payments can be taken. False when Monnify is off, with the reason in config."""
     return bool(config.MONNIFY_READY)
+
+
+async def offered() -> bool:
+    """True when a new pay-before order may be given a Monnify account.
+
+    The owner can switch this off from the admin settings. The gateway itself stays configured,
+    so a webhook or a verification for an order that already has an account keeps working; only
+    the customer-facing offer stops.
+    """
+    if not is_ready():
+        return False
+    return (await db.get_setting("monnify_offered", True)) is not False
 
 
 def disabled_reason() -> str:
