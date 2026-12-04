@@ -69,6 +69,8 @@ jobs:
       - run: npm ci
       - name: Type-check
         run: npm run typecheck
+      - name: Password toggle tests
+        run: node --test tests/*.test.mjs
       - name: Build and verify the committed bundle is current
         run: |
           npm run build

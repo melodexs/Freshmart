@@ -2,6 +2,14 @@
 
 ## December 2026
 
+- **New-order notifications for the manager.** When an order is committed, the shop can email the
+  manager (through the existing Resend mailer) and message them on WhatsApp (Meta Cloud API). Both
+  are off until configured, the dashboard says why, a broken provider can never fail an order, and
+  one order notifies once. See docs/notifications.md for what has to be set up.
+- **Show/hide password.** Every password field on the customer and admin screens has an eye button
+  that reveals what was typed and masks it again. The field stays masked by default and the button
+  never submits the form.
+
 - **Pay Before Delivery can be a plain bank transfer.** A new admin setting, `monnifyOffered`,
   stops the storefront offering a Monnify one-time account and shows the store's own bank details
   instead. The gateway stays configured, so webhooks and orders that already have an account keep
