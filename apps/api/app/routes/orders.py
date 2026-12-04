@@ -3,10 +3,20 @@ from __future__ import annotations
 import secrets
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 
-from .. import auth, catalogue, db, discounts, monnify, order_status, payments, ratelimit
+from .. import (
+    auth,
+    catalogue,
+    db,
+    discounts,
+    monnify,
+    notifications,
+    order_status,
+    payments,
+    ratelimit,
+)
 from ..phone import normalise as normalise_phone
 
 router = APIRouter()
@@ -31,7 +41,11 @@ def naira(n: int) -> str:
 
 @router.post("")
 @router.post("/")
-async def place_order(request: Request, user: dict = Depends(auth.require_auth)):
+async def place_order(
+    request: Request,
+    background: BackgroundTasks,
+    user: dict = Depends(auth.require_auth),
+):
     try:
         body = await request.json()
     except Exception:
@@ -191,6 +205,10 @@ async def place_order(request: Request, user: dict = Depends(auth.require_auth))
         if fresh:
             order = fresh
         payment = payments.public_view(order)
+
+    # The order is committed and priced; tell the manager. A background task, so a slow or broken
+    # provider can never delay the customer, and never undo a valid order.
+    background.add_task(notifications.order_placed, order)
 
     return {"order": order, "payment": payment}
 

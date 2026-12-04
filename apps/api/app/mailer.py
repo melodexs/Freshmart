@@ -31,6 +31,37 @@ def configured() -> bool:
     return bool(_env("RESEND_API_KEY") and _env("EMAIL_FROM") and public_url())
 
 
+def manager_address() -> str:
+    """Where new-order email goes. A separate MANAGER_EMAIL, so resets and alerts can differ."""
+    return _env("MANAGER_EMAIL")
+
+
+def admin_url() -> str:
+    """The dashboard link, built from PUBLIC_URL only, never from the request."""
+    base = public_url()
+    return f"{base}/admin" if base else ""
+
+
+def not_configured_reason() -> str:
+    """A short, honest reason for the dashboard. Never contains a key."""
+    if not _env("RESEND_API_KEY"):
+        return "No Resend API key is set."
+    if not _env("EMAIL_FROM"):
+        return "No sender address is set."
+    if not public_url():
+        return "No PUBLIC_URL is set, so email links cannot be built safely."
+    if not manager_address():
+        return "No MANAGER_EMAIL is set, so there is nobody to notify."
+    return ""
+
+
+def _naira(amount) -> str:
+    try:
+        return f"NGN {int(amount or 0):,}"
+    except (TypeError, ValueError):
+        return "NGN 0"
+
+
 def _post(payload: dict) -> bool:
     req = urllib.request.Request(
         "https://api.resend.com/emails",
@@ -60,5 +91,44 @@ async def send_reset(email: str, token: str) -> bool:
             "to": [email],
             "subject": "Reset your OGS password",
             "text": f"Use this link within 30 minutes to choose a new password:\n\n{link}\n\nIf you did not ask for this, ignore this email and your password stays the same.",
+        },
+    )
+
+
+async def send_new_order(ctx: dict) -> bool:
+    """Email the manager about a new order. True only if the provider accepted the message."""
+    to = manager_address()
+    if not configured() or not to:
+        return False
+    lines = [
+        f"New order {ctx['id']}",
+        "",
+        f"Placed: {ctx['date']}",
+        f"Customer: {ctx['customerName']}",
+        f"Phone: {ctx['phone']}",
+        f"Deliver to: {ctx['address']}",
+        f"Area: {ctx['area']}",
+        "",
+        "Items:",
+    ]
+    for item in ctx["items"]:
+        lines.append(f"  {item['qty']} x {item['name']} at {_naira(item['price'])}")
+    lines += [
+        "",
+        f"Goods subtotal: {_naira(ctx['subtotal'])}",
+        f"Delivery fee: {_naira(ctx['deliveryFee'])}",
+        f"Total: {_naira(ctx['total'])}",
+        f"Payment: {ctx['payLabel']}",
+        f"Status: {ctx['status']}",
+    ]
+    if ctx["adminUrl"]:
+        lines += ["", f"Open the orders dashboard: {ctx['adminUrl']}"]
+    return await run_in_threadpool(
+        _post,
+        {
+            "from": _env("EMAIL_FROM"),
+            "to": [to],
+            "subject": f"New order {ctx['id']} - {_naira(ctx['total'])}",
+            "text": "\n".join(lines),
         },
     )
