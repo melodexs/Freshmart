@@ -316,7 +316,9 @@ def test_page_has_a_back_to_top_button(client):
 
 def test_home_explains_delivery_fee_payment_and_tracking(client):
     html = client.get("/").text
-    assert "How ordering works" in html and "Delivery from ₦800" in html
+    assert "How ordering works" in html
+    assert "Free delivery on goods up to ₦15,000" in html
+    assert "Delivery from" not in html, "the old 'Delivery from' claim must be gone"
     assert "Pay on delivery" in html and "Track every order" in html
     assert "flat" not in html.lower() and "by card" not in html.lower()
 

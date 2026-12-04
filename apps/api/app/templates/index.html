@@ -58,7 +58,7 @@
       <ul class="hero-facts" aria-label="Store facts">
         <li><strong data-count="{{ product_total }}">{{ product_total }}</strong><span>Products</span></li>
         <li><strong data-count="{{ category_cards|length }}">{{ category_cards|length }}</strong><span>Categories</span></li>
-        <li><strong>{{ areas|map(attribute="fee")|min|naira }}</strong><span>Delivery from</span></li>
+        <li><strong>Free</strong><span>Delivery up to {{ free_delivery_up_to|naira }}</span></li>
       </ul>
     </div>
     <div class="hero-stage" aria-hidden="true">
@@ -76,7 +76,7 @@
 </div></div>
 
 <section class="wrap info-strip reveal" aria-label="How ordering works">
-  <div class="info-item"><strong>🚚 Delivery in Otukpo</strong><span>Delivery from {{ areas|map(attribute="fee")|min|naira }}, depending on your area. You see the exact fee at checkout.</span></div>
+  <div class="info-item"><strong>🚚 Delivery in Otukpo</strong><span>Free delivery on goods up to {{ free_delivery_up_to|naira }}. Your area's configured delivery fee applies above that amount.</span></div>
   <div class="info-item"><strong>💳 Pay your way</strong><span>Pay on delivery{% if bank.ready %}, or pay ahead by bank transfer{% endif %}.</span></div>
   <div class="info-item"><strong>📦 Track every order</strong><span>Use the Track button with your reference and phone number.</span></div>
 </section>
