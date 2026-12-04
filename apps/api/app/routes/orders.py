@@ -61,7 +61,7 @@ async def place_order(request: Request, user: dict = Depends(auth.require_auth))
     # Pay before delivery needs somewhere to pay: either the gateway can mint a transfer
     # account, or the store has published its own bank account for manual transfers.
     if pay_method == "before" and not (
-        monnify.is_ready() or (await catalogue.bank_details())["ready"]
+        await monnify.offered() or (await catalogue.bank_details())["ready"]
     ):
         return err(
             409, "Pay before delivery is not available right now. Please choose pay on delivery."
@@ -182,7 +182,7 @@ async def place_order(request: Request, user: dict = Depends(auth.require_auth))
     # gateway hiccup can never leave a phantom order behind: on failure the order is cancelled and
     # its stock released inside attach_account, and the customer is told plainly.
     payment = None
-    if pay_method == "before" and monnify.is_ready():
+    if pay_method == "before" and await monnify.offered():
         try:
             await payments.attach_account(order)
         except payments.PaymentSetupError as exc:

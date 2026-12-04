@@ -201,6 +201,7 @@ async def get_settings():
         "contactPhone": await db.get_setting("contact_phone", ""),
         "banner": await db.get_setting("banner", ""),
         "bank": await catalogue.bank_details(),
+        "monnifyOffered": (await db.get_setting("monnify_offered", True)) is not False,
         "areas": await catalogue.delivery_areas(),
         "social": {
             k: v
@@ -245,6 +246,14 @@ async def put_settings(request: Request):
         await db.set_setting("delivery_areas", areas)
         await db.add_audit(
             auth.actor_name(request), "delivery_areas_changed", "settings", {"areas": areas}
+        )
+    if "monnifyOffered" in b:
+        offered = b["monnifyOffered"]
+        if not isinstance(offered, bool):
+            return err(400, "monnifyOffered must be true or false.")
+        await db.set_setting("monnify_offered", offered)
+        await db.add_audit(
+            auth.actor_name(request), "monnify_offered_changed", "settings", {"offered": offered}
         )
     if "bank" in b:
         # One account (the old shape) or a list of up to three. Each needs all three fields.
