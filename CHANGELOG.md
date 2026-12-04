@@ -1,5 +1,13 @@
 # Changelog
 
+## December 2026
+
+- **Free delivery up to ₦15,000 of goods.** Delivery is charged only when the goods subtotal is
+  strictly above ₦15,000; a basket of exactly ₦15,000 is still delivered free. The threshold
+  looks at the goods, not the discounted total, and the area fees are unchanged. The server
+  prices every order itself, the cart and checkout show FREE when nothing is due, and the home
+  page FAQ explains the rule.
+
 ## Recent changes (November 2026)
 
 - **Header icons are SVG.** Sign in, Create account, Orders, Track, Cart, Sign out and the Favourites chip use inline SVG icons that follow the text colour and look the same on every device.

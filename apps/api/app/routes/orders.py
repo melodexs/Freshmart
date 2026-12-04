@@ -111,7 +111,9 @@ async def place_order(request: Request, user: dict = Depends(auth.require_auth))
         )
 
     subtotal = sum(line["price"] * line["qty"] for line in lines)
-    delivery_fee = area_fee
+    # Priced from our own catalogue, never from anything the browser sent: free up to the
+    # threshold, the area fee above it.
+    delivery_fee = catalogue.fee_for_subtotal(area_fee, subtotal)
     code_rule, discount = None, 0
     code = discounts.normalise(body.get("discountCode"))
     if code:

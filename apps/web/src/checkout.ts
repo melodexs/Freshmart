@@ -4,7 +4,7 @@ import {
   changeQty,
   clearCart,
   closeCart,
-  getDeliveryFee,
+  deliveryFeeNow,
   setDeliveryFee,
   isEmpty,
   lines,
@@ -129,9 +129,10 @@ function renderReview(): void {
 function renderFee(): void {
   const line = $("coFeeLine");
   clear(line);
+  const fee = deliveryFeeNow();
   line.append(
     h("span", { text: "Delivery fee" }),
-    h("strong", { text: money(getDeliveryFee()) }),
+    h("strong", { text: fee ? money(fee) : "FREE" }),
   );
   // Shown only when the store has set a time for this area. Never guessed.
   const eta = areaEtas[$<HTMLSelectElement>("coArea").value];
@@ -174,7 +175,7 @@ function renderSummary(): void {
   box.append(
     row("Subtotal", money(subtotal())),
     ...(appliedDiscount() ? [row(`Discount (${appliedDiscount()!.code})`, `−${money(appliedDiscount()!.amount)}`, "totals-row saving")] : []),
-    row("Delivery fee", money(getDeliveryFee())),
+    row("Delivery fee", deliveryFeeNow() ? money(deliveryFeeNow()) : "FREE"),
     row("Total", money(total()), "totals-row grand"),
   );
   $("placeOrderBtn").textContent = placeLabel();
@@ -373,6 +374,9 @@ export function initCheckout(): void {
   onCartChange(() => {
     if (!$("checkoutOverlay").classList.contains("show")) return;
     if (step === 1) renderReview();
+    // The fee depends on the goods subtotal, so a quantity change on the delivery step
+    // must reprice it too.
+    if (step === 2) renderFee();
     if (step === 3) renderSummary();
   });
 }

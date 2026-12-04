@@ -12,7 +12,7 @@ SIGNUP = {
     "password": "secret123",
     "passwordConfirm": "secret123",
 }
-GOOD = {"amount": 4600, "method": "bank transfer", "reference": "TRF-998877"}
+GOOD = {"amount": 3800, "method": "bank transfer", "reference": "TRF-998877"}
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def confirm(client, oid, body=None, headers=STAFF):
 
 def test_a_pay_ahead_order_is_not_paid_when_placed(admin):
     o = place(admin)
-    assert o["status"] == "Awaiting payment" and o["total"] == 4600
+    assert o["status"] == "Awaiting payment" and o["total"] == 3800
     assert not (o.get("paymentDetail") or {}).get("paid")
 
 
@@ -69,7 +69,7 @@ def test_confirming_marks_it_paid_and_records_who_how_and_when(admin):
     o = r.json()["order"]
     assert o["status"] == "Payment confirmed"
     d = o["paymentDetail"]
-    assert d["paid"] is True and d["paidAmount"] == 4600 and d["paidMethod"] == "bank transfer"
+    assert d["paid"] is True and d["paidAmount"] == 3800 and d["paidMethod"] == "bank transfer"
     assert d["paidReference"] == "TRF-998877" and d["paidAt"].endswith("Z")
     assert d["confirmedBy"] == "Shared staff key"
 
@@ -81,10 +81,10 @@ def test_every_confirmation_is_written_to_the_audit_log(admin):
     e = next(x for x in entries if x["action"] == "payment_confirmed")
     assert e["subject"] == oid and e["actor"] == "Shared staff key" and e["at"].endswith("Z")
     assert e["detail"] == {
-        "amount": 4600,
+        "amount": 3800,
         "method": "bank transfer",
         "reference": "TRF-998877",
-        "orderTotal": 4600,
+        "orderTotal": 3800,
     }
 
 
@@ -92,7 +92,7 @@ def test_the_audit_log_is_staff_only(admin):
     assert admin.get("/api/store/admin/audit").status_code == 401
 
 
-@pytest.mark.parametrize("amount", [4599, 4601, 1, 460000])
+@pytest.mark.parametrize("amount", [3799, 3801, 1, 460000])
 def test_a_wrong_amount_is_refused_and_changes_nothing(admin, amount):
     oid = place(admin)["id"]
     r = confirm(admin, oid, {**GOOD, "amount": amount})
@@ -107,8 +107,8 @@ def test_a_wrong_amount_is_refused_and_changes_nothing(admin, amount):
         {"amount": None},
         {"amount": "lots"},
         {"amount": 0},
-        {"amount": -4600},
-        {"amount": 4600.5},
+        {"amount": -3800},
+        {"amount": 3800.5},
         {"amount": True},
         {"method": "magic beans"},
         {"method": ""},
@@ -172,7 +172,7 @@ def test_unpaid_orders_are_not_counted_as_revenue_until_confirmed(admin):
     assert d["revenue"] == 0 and d["todaySales"] == 0 and d["pendingOrders"] == 1
     confirm(admin, oid)
     d = admin.get("/api/store/admin/overview", headers=STAFF).json()
-    assert d["revenue"] == 4600 and d["todaySales"] == 4600
+    assert d["revenue"] == 3800 and d["todaySales"] == 3800
 
 
 def test_a_customer_cancelling_gives_the_stock_back(admin):

@@ -22,13 +22,15 @@ def test_counters_show_the_real_catalogue_numbers(client):
     assert got["Categories"] == len({p["cat"] for p in products})
 
 
-def test_delivery_from_figure_is_the_cheapest_real_area_fee(client):
+def test_the_home_page_states_the_free_delivery_threshold(client):
+    from app import config
+
     h = _home(client)
-    areas = client.get("/api/products/").json()["areas"]
-    cheapest = min(a["fee"] for a in areas)
-    m = re.search(r"<strong>(₦[\d,]+)</strong><span>Delivery from</span>", h)
-    assert m, "the 'Delivery from' fact is missing"
-    assert int(m.group(1).replace("₦", "").replace(",", "")) == cheapest
+    m = re.search(r"<strong>Free</strong><span>Delivery up to (₦[\d,]+)</span>", h)
+    assert m, "the free-delivery fact is missing"
+    shown = int(m.group(1).replace("₦", "").replace(",", ""))
+    assert shown == config.FREE_DELIVERY_UP_TO, "the fact must show the real threshold"
+    assert "Delivery from" not in h, "the old 'Delivery from' claim must be gone"
 
 
 def test_hero_uses_only_real_product_photos_that_exist(client):

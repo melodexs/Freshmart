@@ -12,7 +12,15 @@ All endpoints are under `/api`. Request and response bodies are JSON. Errors alw
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| GET | `/api/products` | none | The catalog and the delivery fee. |
+| GET | `/api/products` | none | The catalog, the delivery fee and the free-delivery threshold. |
+
+## Delivery fee
+
+Delivery is free while the goods subtotal is **at or below ₦15,000**. Strictly above it, the
+customer's area fee applies. The comparison is strict and it looks at the goods only, never at
+the discount or the final total. The server always prices the order from its own catalog; a
+`deliveryFee`, `subtotal` or `total` sent by the browser is ignored. The threshold is published
+to the storefront in the `app-config` block as `freeDeliveryUpTo`.
 
 ## Accounts (`/api/auth`)
 

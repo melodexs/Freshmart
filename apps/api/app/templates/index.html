@@ -58,7 +58,7 @@
       <ul class="hero-facts" aria-label="Store facts">
         <li><strong data-count="{{ product_total }}">{{ product_total }}</strong><span>Products</span></li>
         <li><strong data-count="{{ category_cards|length }}">{{ category_cards|length }}</strong><span>Categories</span></li>
-        <li><strong>{{ areas|map(attribute="fee")|min|naira }}</strong><span>Delivery from</span></li>
+        <li><strong>Free</strong><span>Delivery up to {{ free_delivery_up_to|naira }}</span></li>
       </ul>
     </div>
     <div class="hero-stage" aria-hidden="true">
@@ -76,7 +76,7 @@
 </div></div>
 
 <section class="wrap info-strip reveal" aria-label="How ordering works">
-  <div class="info-item"><strong>🚚 Delivery in Otukpo</strong><span>Delivery from {{ areas|map(attribute="fee")|min|naira }}, depending on your area. You see the exact fee at checkout.</span></div>
+  <div class="info-item"><strong>🚚 Delivery in Otukpo</strong><span>Free delivery on goods up to {{ free_delivery_up_to|naira }}. Your area's configured delivery fee applies above that amount.</span></div>
   <div class="info-item"><strong>💳 Pay your way</strong><span>Pay on delivery{% if bank.ready %}, or pay ahead by bank transfer{% endif %}.</span></div>
   <div class="info-item"><strong>📦 Track every order</strong><span>Use the Track button with your reference and phone number.</span></div>
 </section>
@@ -142,7 +142,7 @@
 
 <section class="wrap faq reveal" id="about" aria-labelledby="faqTitle">
   <div class="section-title"><h2 id="faqTitle">Questions, answered</h2></div>
-  <details><summary>Where do you deliver?</summary><p>We deliver in {{ areas|map(attribute="name")|join(", ") }}. Each area has its own delivery fee, which you see before you place an order.</p></details>
+  <details><summary>Where do you deliver?</summary><p>We deliver in {{ areas|map(attribute="name")|join(", ") }}. Delivery is free while your goods come to &#8358;{{ "{:,}".format(free_delivery_up_to) }} or less; above that, your area's fee applies. You see the exact figure before you place an order.</p></details>
   <details><summary>How can I pay?</summary><p>Pay the rider when your order arrives{% if bank.ready %}, or pay ahead by bank transfer. A pay-ahead order is packed once we confirm your payment{% endif %}. We never ask for card details on this site.</p></details>
   <details><summary>How do I track my order?</summary><p>Tap Track, then enter your order reference and the phone number you used. You will see where your order is.</p></details>
   <details><summary>Can I cancel an order?</summary><p>Yes, from My Orders, until it leaves the store.</p></details>
@@ -165,5 +165,5 @@
 <div id="successToast" class="toast toast-ok" role="status" style="display:none;"></div>
 
 {% include "partials/modals.html" %}
-<script id="app-config" type="application/json">{{ {"deliveryFee": delivery_fee, "areas": areas, "bank": bank, "monnifyReady": monnify_ready}|tojson }}</script>
+<script id="app-config" type="application/json">{{ {"deliveryFee": delivery_fee, "freeDeliveryUpTo": free_delivery_up_to, "areas": areas, "bank": bank, "monnifyReady": monnify_ready}|tojson }}</script>
 {% endblock %}

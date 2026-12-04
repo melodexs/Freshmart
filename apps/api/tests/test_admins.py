@@ -404,7 +404,7 @@ def test_confirm_payment_audit_names_the_admin_who_did_it(shop):
     assert r.json()["order"]["status"] == "Awaiting payment"
     c = shop.post(
         f"/api/store/admin/orders/{oid}/confirm-payment",
-        json={"amount": 4600, "method": "bank transfer", "reference": "TRF-998877"},
+        json={"amount": 3800, "method": "bank transfer", "reference": "TRF-998877"},
     )
     assert c.status_code == 200, c.text
     rows = [x for x in run(db.get_audit(subject=oid)) if "payment" in x["action"]]

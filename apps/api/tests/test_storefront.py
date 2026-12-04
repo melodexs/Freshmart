@@ -136,7 +136,9 @@ def test_faq_lists_the_real_delivery_areas(client, monkeypatch):
         )
     )
     h = client.get("/").text
-    assert "Otukpo, Ugbokpo" in h and "Delivery from ₦800" in h
+    assert "Otukpo, Ugbokpo" in h
+    assert "Free delivery on goods up to ₦15,000" in h
+    assert "Delivery from" not in h, "the old 'Delivery from' claim must be gone"
 
 
 def test_bank_transfer_is_only_advertised_when_an_account_is_set(client):

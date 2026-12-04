@@ -7,7 +7,7 @@ database is the truth, and a restart never overwrites an admin's edits.
 
 from __future__ import annotations
 
-from . import db, products
+from . import config, db, products
 
 DEFAULT_DELIVERY_FEE = products.DELIVERY_FEE
 
@@ -45,6 +45,15 @@ async def find_option(product_id, option_index):
     if option_index < 0 or option_index >= len(product["options"]):
         return None
     return product, product["options"][option_index]
+
+
+def fee_for_subtotal(area_fee: int, subtotal: int) -> int:
+    """The delivery fee for a basket: free at or below the threshold, the area fee above it.
+
+    The comparison is strict (``>``), so a basket of exactly the threshold is still delivered
+    free, and it looks at the goods only, never at the final total or the discount.
+    """
+    return area_fee if subtotal > config.FREE_DELIVERY_UP_TO else 0
 
 
 async def delivery_fee() -> int:

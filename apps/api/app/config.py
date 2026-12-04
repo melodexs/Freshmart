@@ -79,6 +79,10 @@ elif not MONNIFY_IS_SANDBOX and not MONNIFY_ALLOW_PRODUCTION:
     )
 MONNIFY_READY = MONNIFY_CONFIGURED and not MONNIFY_DISABLED_REASON
 
+# Delivery is free while the goods subtotal is at or below this amount. Strictly above it the
+# customer's area fee applies. Compared on the goods, never on the final total.
+FREE_DELIVERY_UP_TO = 15_000
+
 # Dynamic accounts are short-lived (Monnify allows at most 2400 seconds). We treat an account
 # as spent a little early so a customer never transfers into one that dies mid-transfer.
 MONNIFY_ACCOUNT_SECONDS = 2400

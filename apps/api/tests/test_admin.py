@@ -165,7 +165,7 @@ def test_delivery_fee_change_reaches_the_next_order(admin):
     )
     admin.post("/api/auth/signup", json=SIGNUP)
     assert (
-        place(admin, [{"productId": "p1", "optionIndex": 0, "qty": 1}]).json()["order"][
+        place(admin, [{"productId": "p1", "optionIndex": 3, "qty": 3}]).json()["order"][
             "deliveryFee"
         ]
         == 1200

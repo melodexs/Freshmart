@@ -95,7 +95,8 @@ def test_order_prices_come_from_server(client):
     r = client.post("/api/orders", json=body)
     o = r.json()["order"]
     assert r.status_code == 200
-    assert o["subtotal"] == 3800 and o["total"] == 4600 and o["items"][0]["price"] == 1900
+    assert o["subtotal"] == 3800 and o["deliveryFee"] == 0 and o["total"] == 3800
+    assert o["items"][0]["price"] == 1900
     assert o["status"].startswith("Awaiting delivery")
     assert client.get("/api/orders/mine").json()["orders"][0]["id"] == o["id"]
 

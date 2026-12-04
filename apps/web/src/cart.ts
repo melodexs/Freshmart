@@ -7,6 +7,8 @@ import type { CartEntry, CartLine, Product } from "./types";
  * every total from its own catalog when the order is placed. */
 const cart = new Map<string, CartEntry>();
 let deliveryFee = 800;
+/** Goods at or below this are delivered free. The server enforces the same figure. */
+let freeDeliveryUpTo = 15000;
 const listeners: Array<() => void> = [];
 
 export function setDeliveryFee(fee: number): void {
@@ -14,6 +16,16 @@ export function setDeliveryFee(fee: number): void {
 }
 export function getDeliveryFee(): number {
   return deliveryFee;
+}
+export function setFreeDeliveryUpTo(limit: number): void {
+  freeDeliveryUpTo = limit;
+}
+export function getFreeDeliveryUpTo(): number {
+  return freeDeliveryUpTo;
+}
+/** What the delivery actually costs this basket: free at or below the threshold, the area fee above. */
+export function deliveryFeeNow(): number {
+  return subtotal() > freeDeliveryUpTo ? deliveryFee : 0;
 }
 /** A discount the server has previewed for the current basket. Only a preview: the server prices the real order. */
 let applied: { code: string; amount: number } | null = null;
@@ -64,7 +76,7 @@ export function subtotal(): number {
   return lines().reduce((a, l) => a + l.subtotal, 0);
 }
 export function total(): number {
-  return subtotal() - (applied?.amount ?? 0) + deliveryFee;
+  return subtotal() - (applied?.amount ?? 0) + deliveryFeeNow();
 }
 
 export function changeQty(key: string, delta: number): void {
@@ -292,7 +304,7 @@ function renderDrawer(): void {
     codeNote,
     row("Subtotal", money(subtotal())),
     ...(applied ? [row(`Discount (${applied.code})`, `−${money(applied.amount)}`, "totals-row saving")] : []),
-    row("Delivery fee", money(deliveryFee)),
+    row("Delivery fee", deliveryFeeNow() ? money(deliveryFeeNow()) : "FREE"),
     row("Total", money(total()), "totals-row grand"),
     go,
   );
