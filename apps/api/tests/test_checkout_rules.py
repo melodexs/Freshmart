@@ -48,7 +48,7 @@ def set_areas(client, areas):
 
 
 def test_default_area_uses_the_default_fee(shop):
-    o = order(shop).json()["order"]
+    o = order(shop, items=[{"productId": "p1", "optionIndex": 3, "qty": 3}]).json()["order"]
     assert o["city"] == "Otukpo" and o["deliveryFee"] == 800
 
 
@@ -59,15 +59,34 @@ def test_each_area_has_its_own_fee_looked_up_on_the_server(shop):
         ).status_code
         == 200
     )
-    assert order(shop, city="Ugbokpo").json()["order"]["deliveryFee"] == 1500
-    assert order(shop, city="ugbokpo").json()["order"]["deliveryFee"] == 1500, (
-        "area names ignore case"
+    assert (
+        order(shop, city="Ugbokpo", items=[{"productId": "p1", "optionIndex": 3, "qty": 3}]).json()[
+            "order"
+        ]["deliveryFee"]
+        == 1500
     )
-    assert order(shop, city="Otukpo").json()["order"]["deliveryFee"] == 800
+    assert (
+        order(shop, city="ugbokpo", items=[{"productId": "p1", "optionIndex": 3, "qty": 3}]).json()[
+            "order"
+        ]["deliveryFee"]
+        == 1500
+    ), "area names ignore case"
+    assert (
+        order(shop, city="Otukpo", items=[{"productId": "p1", "optionIndex": 3, "qty": 3}]).json()[
+            "order"
+        ]["deliveryFee"]
+        == 800
+    )
 
 
 def test_a_fee_sent_by_the_browser_is_ignored(shop):
-    o = order(shop, city="Otukpo", deliveryFee=1, fee=1).json()["order"]
+    o = order(
+        shop,
+        city="Otukpo",
+        deliveryFee=1,
+        fee=1,
+        items=[{"productId": "p1", "optionIndex": 3, "qty": 3}],
+    ).json()["order"]
     assert o["deliveryFee"] == 800
 
 
@@ -79,7 +98,9 @@ def test_an_area_we_do_not_deliver_to_is_refused(shop):
 
 def test_a_free_delivery_area_is_allowed(shop):
     set_areas(shop, [{"name": "Shop pickup", "fee": 0}])
-    o = order(shop, city="Shop pickup").json()["order"]
+    o = order(
+        shop, city="Shop pickup", items=[{"productId": "p1", "optionIndex": 3, "qty": 3}]
+    ).json()["order"]
     assert o["deliveryFee"] == 0 and o["total"] == o["subtotal"]
 
 

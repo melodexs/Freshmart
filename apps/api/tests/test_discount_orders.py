@@ -64,25 +64,31 @@ def switch(c, who):
 
 def test_percent_code_takes_money_off_items_not_delivery(shop):
     make_code(shop)
-    o = order(shop, "save10").json()["order"]  # items N3,800, fee N800
-    assert (o["subtotal"], o["discount"], o["deliveryFee"], o["total"]) == (3800, 380, 800, 4220)
-    assert o["paymentDetail"] == {"discountCode": "SAVE10", "discountAmount": 380}
+    o = order(shop, "save10", qty=9).json()["order"]  # items N17,100, above the free-delivery line
+    assert (o["subtotal"], o["discount"], o["deliveryFee"], o["total"]) == (
+        17100,
+        1710,
+        800,
+        16190,
+    )
+    assert o["paymentDetail"] == {"discountCode": "SAVE10", "discountAmount": 1710}
 
 
 def test_fixed_code_and_cap_and_never_below_free_items(shop):
     make_code(shop, code="FLAT500", kind="fixed", value=500)
-    assert order(shop, "FLAT500").json()["order"]["total"] == 3800 - 500 + 800
+    assert order(shop, "FLAT500", qty=9).json()["order"]["total"] == 17100 - 500 + 800
     switch(shop, BOLA)
     make_code(shop, code="HUGE", kind="fixed", value=900000)
-    o = order(shop, "HUGE").json()["order"]
-    assert o["discount"] == 3800 and o["total"] == 800, (
+    o = order(shop, "HUGE", qty=9).json()["order"]
+    assert o["discount"] == 17100 and o["total"] == 800, (
         "items can be free but delivery is still charged"
     )
 
 
 def test_an_order_without_a_code_is_unchanged(shop):
     o = order(shop).json()["order"]
-    assert o["discount"] == 0 and o["total"] == 3800 + 800 and o["paymentDetail"] == {}
+    assert o["discount"] == 0 and o["deliveryFee"] == 0 and o["total"] == 3800
+    assert o["paymentDetail"] == {}
 
 
 def test_the_browser_cannot_forge_a_discount(shop):
@@ -90,12 +96,13 @@ def test_the_browser_cannot_forge_a_discount(shop):
     o = order(
         shop,
         "SAVE10",
+        qty=9,
         discount=3000,
         discountAmount=3000,
         total=1,
         paymentDetail={"discountAmount": 3000},
     ).json()["order"]
-    assert o["discount"] == 380 and o["total"] == 4220
+    assert o["discount"] == 1710 and o["total"] == 16190
 
 
 @pytest.mark.parametrize("bad", ["NOPE", "save 10!", "<script>", "", "x" * 50])

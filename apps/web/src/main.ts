@@ -6,6 +6,7 @@ import {
   rehydrateGrid,
   setCheckoutHandler,
   setDeliveryFee,
+  setFreeDeliveryUpTo,
 } from "./cart";
 import {
   configureCheckout,
@@ -296,11 +297,13 @@ function init(): void {
   if (cfg) {
     const parsed = JSON.parse(cfg) as {
       deliveryFee?: number;
+      freeDeliveryUpTo?: number;
       areas?: { name: string; fee: number; eta?: string }[];
       bank?: { bank: string; accountName: string; accountNumber: string; accounts: { bank: string; accountName: string; accountNumber: string }[]; ready: boolean };
       monnifyReady?: boolean;
     };
     if (typeof parsed.deliveryFee === "number") setDeliveryFee(parsed.deliveryFee);
+    if (typeof parsed.freeDeliveryUpTo === "number") setFreeDeliveryUpTo(parsed.freeDeliveryUpTo);
     if (parsed.areas?.length) setAreas(parsed.areas);
     setBankDetails(parsed.bank);
     setMonnifyReady(Boolean(parsed.monnifyReady));

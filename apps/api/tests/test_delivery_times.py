@@ -30,11 +30,11 @@ def set_areas(c, areas):
     return c.put("/api/store/admin/settings", json={"areas": areas}, headers=STAFF)
 
 
-def order(c, area="Otukpo"):
+def order(c, area="Otukpo", items=None):
     r = c.post(
         "/api/orders",
         json={
-            "items": [{"productId": "p1", "optionIndex": 0, "qty": 1}],
+            "items": items or [{"productId": "p1", "optionIndex": 0, "qty": 1}],
             "address": "12 Market Rd",
             "phone": "08011111111",
             "city": area,
@@ -130,7 +130,8 @@ def test_only_staff_can_change_estimates(shop):
 
 def test_estimate_does_not_change_pricing(shop):
     set_areas(shop, [{"name": "Otukpo", "fee": 800, "eta": "1 hour"}])
-    o = order(shop)
+    o = order(shop, items=[{"productId": "p1", "optionIndex": 3, "qty": 3}])
+    assert o["subtotal"] > 15_000
     assert o["deliveryFee"] == 800 and o["total"] == o["subtotal"] + 800
 
 

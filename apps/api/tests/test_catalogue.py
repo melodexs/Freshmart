@@ -86,7 +86,8 @@ def test_the_delivery_fee_comes_from_the_setting(client):
 
     client.post("/api/auth/signup", json=SIGNUP)
     run(db.set_setting("delivery_fee", 1500))
-    o = order(client, [{"productId": "p1", "optionIndex": 0, "qty": 1}]).json()["order"]
+    o = order(client, [{"productId": "p1", "optionIndex": 3, "qty": 3}]).json()["order"]
+    assert o["subtotal"] > 15_000
     assert o["deliveryFee"] == 1500 and o["total"] == o["subtotal"] + 1500
 
 
@@ -95,7 +96,7 @@ def test_a_bad_delivery_fee_setting_falls_back_to_the_default(client):
 
     client.post("/api/auth/signup", json=SIGNUP)
     run(db.set_setting("delivery_fee", "free"))
-    o = order(client, [{"productId": "p1", "optionIndex": 0, "qty": 1}]).json()["order"]
+    o = order(client, [{"productId": "p1", "optionIndex": 3, "qty": 3}]).json()["order"]
     assert o["deliveryFee"] == 800
 
 
