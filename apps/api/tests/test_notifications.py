@@ -51,8 +51,9 @@ def channels(client, monkeypatch):
     sent = {"email": [], "whatsapp": []}
     state = {"email_ok": True, "whatsapp_ok": True}
 
-    def email_post(payload):
+    def email_post(payload, idempotency_key=""):
         sent["email"].append(payload)
+        sent.setdefault("email_keys", []).append(idempotency_key)
         return (state["email_ok"], "" if state["email_ok"] else "http_401")
 
     def whatsapp_post(payload):

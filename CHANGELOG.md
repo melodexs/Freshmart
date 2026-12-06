@@ -10,6 +10,9 @@
   per-channel job (pending, processing, sent, failed) claimed atomically, retried with backoff and
   surfaced to staff with a manual retry. A single provider failure or a crashed worker can no longer
   suppress the manager's message, and a sent job is never sent twice.
+- **Notification outbox.** Each order event is one durable job per channel with attempts, a short
+  error and a next retry time. Email carries a Resend idempotency key; WhatsApp cannot, which is
+documented as the one remaining duplicate risk.
 - **Show/hide password.** Every password field on the customer and admin screens has an eye button
   that reveals what was typed and masks it again. The field stays masked by default and the button
   never submits the form.

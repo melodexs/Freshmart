@@ -118,7 +118,8 @@ async def _deliver(job: dict) -> None:
     ctx = await order_context(order)
     try:
         if job.get("channel") == "email":
-            ok, reason = await mailer.send_new_order(ctx)
+            # The job id is the idempotency key: a retry after a crash is not a second email.
+            ok, reason = await mailer.send_new_order(ctx, job["id"])
         else:
             ok, reason = await whatsapp.send_new_order(ctx)
     except Exception:  # noqa: BLE001 - a provider must never break the worker

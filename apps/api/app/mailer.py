@@ -62,15 +62,23 @@ def _naira(amount) -> str:
         return "NGN 0"
 
 
-def _post(payload: dict) -> tuple[bool, str]:
-    """(accepted, short_reason). The reason is a fixed label, never the provider's body."""
+def _post(payload: dict, idempotency_key: str = "") -> tuple[bool, str]:
+    """(accepted, short_reason). The reason is a fixed label, never the provider's body.
+
+    Resend honours Idempotency-Key for 24 hours: a retry that carries the same key is not sent
+    twice, which closes the window where we crash after the provider accepted the message but
+    before we marked the job sent.
+    """
+    headers = {
+        "Authorization": f"Bearer {_env('RESEND_API_KEY')}",
+        "Content-Type": "application/json",
+    }
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key[:256]
     req = urllib.request.Request(
         "https://api.resend.com/emails",
         data=json.dumps(payload).encode(),
-        headers={
-            "Authorization": f"Bearer {_env('RESEND_API_KEY')}",
-            "Content-Type": "application/json",
-        },
+        headers=headers,
         method="POST",
     )
     try:
@@ -100,7 +108,7 @@ async def send_reset(email: str, token: str) -> bool:
     return ok
 
 
-async def send_new_order(ctx: dict) -> tuple[bool, str]:
+async def send_new_order(ctx: dict, idempotency_key: str = "") -> tuple[bool, str]:
     """Email the manager about a new order. (accepted, short_reason), never raises."""
     to = manager_address()
     if not configured() or not to:
@@ -136,4 +144,5 @@ async def send_new_order(ctx: dict) -> tuple[bool, str]:
             "subject": f"New order {ctx['id']} - {_naira(ctx['total'])}",
             "text": "\n".join(lines),
         },
+        idempotency_key,
     )

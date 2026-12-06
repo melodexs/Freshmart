@@ -121,3 +121,50 @@ marked `sent`, the retry sends it again. The window is one provider call, and th
   alert banner states plainly whether email and WhatsApp are on or off, with the reason.
 - `GET /api/store/admin/alerts` also carries `channels` and `channelSetup` (per-channel ready flag,
   provider and reason) plus `queue` counts.
+
+## Duplicate delivery: what the providers actually guarantee
+
+Neither provider offers exactly-once delivery, so the store does not claim it.
+
+- **Email (Resend).** Every request carries `Idempotency-Key: <job id>`. Resend deduplicates on
+  that key for 24 hours, so a retry after a crash between "provider accepted" and "we marked the
+  job sent" does not produce a second email. Outside that 24 hour window the key expires.
+- **WhatsApp (Meta Cloud API).** The Messages API has no idempotency key. A crash in the same
+  window can therefore send the same template twice. The window is one HTTP call wide (a 10 second
+  timeout), the lease makes a retry likely rather than certain, and the duplicate is a notification
+  to the manager, not a customer-facing or financial action. This is the one remaining duplicate
+  risk, and it is accepted deliberately: losing the order alert was judged worse.
+- Provider-side at-least-once behaviour (a provider delivering a message twice on its own) cannot
+  be controlled from here.
+
+## How jobs are processed
+
+- `notifications.worker()` is started in the FastAPI lifespan (`app/main.py`) and runs in the same
+  process as the web server. It waits 20 seconds, then processes up to 20 due jobs, and repeats.
+- Placing an order also enqueues and immediately processes that order's jobs, so the normal path
+  does not wait for the poll.
+- Jobs live in the store (`notification_jobs` table on Postgres, `notificationJobs` in the JSON
+  file), so a restart resumes them: the new process starts the worker, which claims anything
+  pending, and anything left in `processing` by a dead process is reclaimed after the five minute
+  lease.
+- The deploy command is `uvicorn app.main:app` with no `--workers`, so one process runs the worker.
+  If the service is scaled to several instances, the atomic claim still gives each job to exactly
+  one of them.
+- On a plan that spins down when idle, retries pause until the next request wakes the service.
+
+## The JSON store and locking
+
+The JSON file store is for local development only; production sets `DATABASE_URL` and uses
+Postgres. Its writes take a process-wide `threading.Lock` and are written to a temporary file and
+renamed, which is safe for threads inside one process. It does **not** protect two separate
+processes writing the same file: two workers would race and could lose an update. Do not run the
+JSON store with multiple processes.
+
+## Manual retry
+
+`POST /api/store/admin/notifications/{id}/retry` needs staff auth. It moves a `pending` or `failed`
+job back to `pending` with the next attempt due now, and keeps its attempt count. A `sent` job is
+refused with 409, an unknown id is refused, and a retry never creates a second job for the same
+order and channel. The Overview panel lists failed jobs with the order id, channel, tries and the
+short error label, plus counts of sent, waiting, processing and failed.
+

@@ -166,8 +166,11 @@ async function notificationsPanel() {
     h("td", { text: j.orderId }), h("td", { text: j.channel }), h("td", { text: String(j.attempts) }),
     h("td", { text: j.lastError || "—" }),
     h("td", {}, h("button", { class: "btn", text: "Retry", onclick: (e) => retry(j, e.target)() }))));
+  const q = (d.setup && d.setup.queue) || {};
+  const counts = `Sent ${q.sent || 0} · Waiting ${q.pending || 0} · Processing ${q.processing || 0} · Failed ${q.failed || 0}`;
   return h("div", { class: "panel" }, h("h2", { text: "Notifications" }),
     h("p", { class: "muted", text: channelsLine({ channelSetup: d.setup }) }),
+    h("p", { class: "muted", text: counts }),
     table(["Order", "Channel", "Tries", "Last error", ""], rows, "No failed notifications."));
 }
 function alertBanner() {
