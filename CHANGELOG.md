@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-06 — Customers confirm a cancellation in a Freshmart dialog
+
+- The customer's Cancel order button no longer uses HTMX's `hx-confirm`, which called the
+  browser's own `confirm()`. It now opens the same kind of styled dialog as the rest of the
+  store, showing the order reference and total, explaining that the items go back on the shelf
+  and cannot be undone, and adding a refund line when the order was paid ahead.
+- Keep order, the ✕ and a backdrop click close it without sending anything; Escape closes only
+  the dialog, not the order list behind it. The request goes to the same
+  `POST /ui/orders/{id}/cancel`, only after Confirm cancellation, and the buttons disable and
+  show `Cancelling…` so a double press cannot send two requests. A failure restores the buttons
+  and explains itself in place; the server-rendered success notice is unchanged.
+- A second cancellation attempt now says "Order FM… is already cancelled." instead of the untrue
+  "can no longer be cancelled because it is already on its way". Eligibility, ownership checks,
+  stock restoration and refund handling are unchanged.
+- Tests: `apps/web/tests/cancel-dialog.test.mjs` (10, fake DOM) covers opening, Keep order,
+  Escape, backdrop, one request on a double press, failure recovery and retry; `tests/
+  test_order_ui.py` asserts the templates carry no `hx-confirm` and serve the dialog;
+  `tests/test_orders_lifecycle.py` asserts the rendered order list and the already-cancelled
+  message.
+
 ## 2026-12-06 — First-owner seeding says what it decided
 
 - Start-up now prints one line, `First-owner setup: ...`, for the result of `seed_first_owner()`,

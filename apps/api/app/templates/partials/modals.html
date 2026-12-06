@@ -124,3 +124,24 @@
     <button class="btn-ghost" id="ordersLogout" type="button" hx-post="/ui/logout" hx-target="#account-area" hx-swap="innerHTML">Sign out</button>
   </div>
 </div>
+
+<div class="modal-overlay" id="cancelOrderOverlay">
+  <div class="modal fm-cancel" role="dialog" aria-modal="true"
+       aria-labelledby="cancelOrderTitle" aria-describedby="cancelOrderWhy">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 id="cancelOrderTitle">Cancel this order?</h2>
+      <button class="close-x" type="button" id="cancelOrderClose" aria-label="Close without cancelling">✕</button>
+    </div>
+    <div class="fm-cancel-meta">
+      <div><span class="muted">Order</span> <strong id="cancelOrderRef"></strong></div>
+      <div><span class="muted">Total</span> <strong id="cancelOrderTotal"></strong></div>
+    </div>
+    <p id="cancelOrderWhy" class="fm-cancel-why">Cancelling puts the items back on the shelf and cannot be undone. You can order again at any time.</p>
+    <p id="cancelOrderRefund" class="fm-cancel-refund" hidden>You paid ahead, so the store will contact you about a refund.</p>
+    <p id="cancelOrderError" class="fm-cancel-error" role="alert" aria-live="polite" hidden></p>
+    <div class="fm-cancel-actions">
+      <button class="btn-ghost" type="button" id="cancelOrderKeep">Keep order</button>
+      <button class="fm-btn-danger" type="button" id="cancelOrderConfirm">Confirm cancellation</button>
+    </div>
+  </div>
+</div>

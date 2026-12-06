@@ -40,6 +40,7 @@ from . import order_status  # noqa: E402
 templates.env.globals["progress_map"] = order_status.PROGRESS
 templates.env.globals["timeline"] = order_status.timeline
 templates.env.globals["cancellable"] = order_status.CUSTOMER_CAN_CANCEL_FROM
+templates.env.globals["refund_note"] = order_status.refund_note
 
 from markupsafe import Markup  # noqa: E402
 

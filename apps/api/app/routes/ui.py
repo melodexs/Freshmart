@@ -579,10 +579,15 @@ async def customer_cancel(request: Request, order_id: str):
             await catalogue.restock_order(order)
     orders = await db.get_orders_for_user(user["email"])
     if not ok:
-        notice = (
-            "error",
-            f"Order {order_id} can no longer be cancelled because it is already on its way.",
-        )
+        # Two different answers: a second press on an already-cancelled order is not a failure,
+        # and telling that customer the order "is already on its way" would be untrue.
+        if order["status"] == order_status.CANCELLED:
+            notice = ("error", f"Order {order_id} is already cancelled.")
+        else:
+            notice = (
+                "error",
+                f"Order {order_id} can no longer be cancelled because it is already on its way.",
+            )
     elif order.get("payMethod") == "before":
         notice = (
             "ok",

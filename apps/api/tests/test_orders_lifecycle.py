@@ -144,6 +144,34 @@ def test_customer_can_cancel_before_it_leaves_the_store(client):
     assert status_of(client, o["id"]) == order_status.CANCELLED
 
 
+def test_the_cancel_button_flags_a_paid_order_for_the_dialog(client, monkeypatch):
+    """The dialog shows its own customer-facing refund line; the page carries only a flag.
+
+    Only a prepaid order that has actually been paid needs the refund line, which is the same
+    rule order_status.refund_note() already applies for the admin view.
+    """
+    signup(client)
+    prepaid = place(client, "before")
+    html = client.get("/ui/orders").text
+    assert f'data-order-id="{prepaid["id"]}"' in html
+    assert 'data-order-refund="1"' not in html, "nothing has been paid yet"
+    # Payment is confirmed by its own audited action, never by a plain status move.
+    paid = client.post(
+        f"/api/store/admin/orders/{prepaid['id']}/confirm-payment",
+        json={"amount": prepaid["total"], "method": "bank transfer", "reference": "TRF-1"},
+        headers={"X-Staff-Key": "s3cret"},
+    )
+    assert paid.status_code == 200, paid.text
+    html = client.get("/ui/orders").text
+    assert 'data-order-refund="1"' in html
+    # A pay-on-delivery order must not be told about a refund.
+    on_delivery = place(client)
+    html = client.get("/ui/orders").text
+    assert f'data-order-id="{on_delivery["id"]}"' in html
+    assert html.count('data-order-refund="1"') == 1
+    assert "Arrange a refund" not in html
+
+
 def test_customer_cancel_of_prepaid_order_mentions_refund(client):
     signup(client)
     o = place(client, "before")
@@ -164,7 +192,14 @@ def test_customer_cannot_cancel_once_out_for_delivery(client, monkeypatch):
 def test_cancel_button_only_shown_while_cancellable(client, monkeypatch):
     signup(client)
     o = place(client)
-    assert "Cancel order" in client.get("/ui/orders").text
+    html = client.get("/ui/orders").text
+    assert "Cancel order" in html
+    # Rendered proof, not just the template source: the button opens our dialog and carries the
+    # order's own reference and total, and there is no native confirm left anywhere in the list.
+    assert "hx-confirm" not in html
+    assert "data-fm-cancel" in html
+    assert f'data-order-id="{o["id"]}"' in html
+    assert "data-order-total=" in html
     staff(client, monkeypatch)
     for target in (order_status.PREPARING, order_status.READY, order_status.OUT):
         client.post(f"/api/store/ui/orders/{o['id']}/status", data={"status": target})
@@ -258,4 +293,15 @@ def test_a_customer_cannot_cancel_once_the_order_is_packed_but_staff_still_can(c
         "a packed order is not customer-cancellable"
     )
     client.post(f"/api/store/ui/orders/{o['id']}/status", data={"status": order_status.CANCELLED})
+    assert status_of(client, o["id"]) == order_status.CANCELLED
+
+
+def test_second_cancel_says_already_cancelled_not_on_its_way(client):
+    """A double press must not be told the order is out for delivery: it is simply cancelled."""
+    signup(client)
+    o = place(client)
+    assert "was cancelled" in client.post(f"/ui/orders/{o['id']}/cancel").text
+    second = client.post(f"/ui/orders/{o['id']}/cancel").text
+    assert "already cancelled" in second
+    assert "on its way" not in second
     assert status_of(client, o["id"]) == order_status.CANCELLED
