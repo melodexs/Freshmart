@@ -79,3 +79,30 @@ keeping the shared key for scripts only.
   take over any account.
 * Do not edit an admin row by hand in SQL; the hash must be bcrypt and the session cutoff must be
   bumped, which is what the tool does.
+
+## "The FIRST_OWNER_* variables are set but there is still no owner"
+
+Start-up now prints one line for this, so the question is answered from the log instead of guessed:
+
+```
+First-owner setup: <outcome>
+```
+
+Seeding runs on every start, once the tables exist. It never overwrites or re-creates anyone, so a
+line that says nothing was created is usually correct behaviour, not a fault. Read it like this:
+
+| Log line | What it means | What to do |
+| --- | --- | --- |
+| `no first owner configured (FIRST_OWNER_EMAIL and FIRST_OWNER_PASSWORD are both required)` | One or both variables are empty or missing for the running service. | Set both in Render → Environment and save; the service restarts. |
+| `an owner already exists, so nothing was created or changed` | The admins table already has a row with role `owner` (a restored backup, or an earlier start). | Sign in with that owner, or reset its password with `scripts/admin_password.py --list`. Do not add a second owner to force it. |
+| `first owner settings are incomplete or invalid: <fields>` | The named fields fail validation: name under 2 characters, an address that is not an email, a number that is not a Nigerian mobile, or a password under 8 characters. | Correct those fields. The line names the fields, never their values. |
+| `that email is already an admin but not an owner, so no owner was created; sign in with it, or set FIRST_OWNER_EMAIL to an address that is not an admin yet` | The address exists as `staff`, so seeding refuses to promote it. | Sign in with that account and have an owner raise its role, or use a different `FIRST_OWNER_EMAIL`. |
+| `first owner created; the password must be changed at first sign-in` | It worked. | Sign in at `/admin` with `FIRST_OWNER_EMAIL` and `FIRST_OWNER_PASSWORD`; a password change is required. |
+| `First-owner setup failed: <ExceptionType>` | The database refused or the connection failed. The service stops, as it did before. | Check `DATABASE_URL` and that the database is reachable. The exception's message is deliberately not printed, because it can carry a connection string. |
+
+The line never contains a password, a hash, a phone number, an email address, a name, an
+environment-variable value or a connection string, so it is safe to paste into a support thread.
+
+A 401 at `/admin` after `first owner created` is not a seeding problem: check the exact address in
+`FIRST_OWNER_EMAIL`, and note that repeated wrong passwords lock that one account for 15 minutes,
+then 1 hour, then 24 hours, with the same "Email or password is incorrect." reply.

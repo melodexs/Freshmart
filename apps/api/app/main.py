@@ -30,10 +30,28 @@ from .routes import ui as ui_routes
 from .templating import templates
 
 
+async def seed_first_owner_at_startup() -> None:
+    """Run first-owner seeding and say, in the log, what it decided.
+
+    The result used to be thrown away, which made "why is there still no owner?" impossible to
+    answer from the logs. The line names the outcome and, when the settings are wrong, which
+    fields are wrong; it never contains a password, a phone number, an email address, a name, an
+    environment-variable value or a connection string.
+    """
+    try:
+        result = await admins_routes.seed_first_owner()
+    except Exception as exc:
+        # Start-up still fails exactly as it did before. Only the exception's type is printed:
+        # its message can carry a database address or a row's values.
+        print(f"First-owner setup failed: {type(exc).__name__}")
+        raise
+    print(f"First-owner setup: {result.detail}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await db.init()
-    await admins_routes.seed_first_owner()
+    await seed_first_owner_at_startup()
     # Remember which customers have reset their password, so old sessions stay dead after a restart.
     stored = await db.get_setting("session_cutoffs", {})
     if isinstance(stored, dict):
