@@ -211,59 +211,46 @@ function initAuthEvents(): void {
 // ---------- order confirmation ----------
 
 function showOrderPlaced(order: PlacedOrder, payment: MonnifyPayment | null = null): void {
-  const text = $("confirmText");
-  clear(text);
-  text.append("Order ", h("strong", { text: order.id }), ` for ${money(order.total)} was placed.`, h("br"));
   stopPaymentPanel();
-  if (order.payMethod === "before" && payment) {
-    text.append(
-      "It is waiting for your payment. Transfer ",
-      h("strong", { text: money(order.total) }),
-      " to the one-time account below, using ",
-      h("strong", { text: order.id }),
-      " as the reference. We confirm it automatically.",
-    );
-  } else if (order.payMethod === "before") {
-    const b = getBank();
-    const accounts = b.accounts.length ? b.accounts : [b];
-    text.append(
-      "Pay ",
-      h("strong", { text: money(order.total) }),
-      accounts.length > 1 ? " to any one of these accounts:" : " to the account below. ",
-    );
-    if (accounts.length > 1) {
-      text.append(h("br"));
-      accounts.forEach((a) => {
-        text.append(h("strong", { text: `${a.accountNumber}, ${a.bank} (${a.accountName})` }), h("br"));
-      });
-    } else {
-      text.append(h("strong", { text: `${b.accountNumber}, ${b.bank} (${b.accountName})` }));
+  const panel = (
+    window as unknown as {
+      freshmartConfirmPanel?: {
+        render: (
+          data: Record<string, unknown>,
+          deps: { copy: (text: string) => Promise<boolean> },
+        ) => { payment: { number: string } | null; reference: string };
+      };
     }
-    text.append(
-      " Use ",
-      h("strong", { text: order.id }),
-      " as the narration. We start packing as soon as we confirm the money.",
-    );
-  } else {
-    text.append("You will pay the rider when your order arrives.");
-  }
-  const copy = $("copyRef");
-  copy.textContent = "Copy order reference";
-  copy.onclick = () => {
-    void copyText(order.id).then((ok) => {
-      copy.textContent = ok ? "Copied ✓" : `Reference: ${order.id}`;
-    });
+  ).freshmartConfirmPanel;
+  const data = {
+    orderId: order.id,
+    amountText: money(order.total),
+    payMethod: order.payMethod,
+    bank: getBank(),
+    payment: payment
+      ? {
+          bank: payment.bank,
+          accountName: payment.accountName,
+          accountNumber: payment.accountNumber,
+        }
+      : null,
   };
+  const text = $("confirmText");
+  if (panel) {
+    panel.render(data, { copy: copyText });
+  } else {
+    // The script failed to load: still say the order went through, without splitting the numbers.
+    text.textContent = `Order ${order.id} for ${money(order.total)} was placed.`;
+  }
   if (payment) {
     showPaymentPanel(payment, (latest) => {
       const status = String(latest.status).toUpperCase();
       if (status !== "PAID" && status !== "OVERPAID") return;
-      clear(text);
-      text.append(
-        "Payment received for order ",
-        h("strong", { text: order.id }),
-        `. Your order is confirmed and we are preparing it for delivery.`,
-      );
+      text.textContent = `Payment received for order ${order.id}. Your order is confirmed and we are preparing it for delivery.`;
+      const payCard = $("payCard");
+      const note = $("confirmNote");
+      if (payCard) payCard.hidden = true;
+      if (note) note.textContent = "";
     });
   }
   show($("confirmOverlay"));

@@ -1,0 +1,28 @@
+/* ---- order confirmation: payment details and order reference kept apart ---- */
+.modal.modal-confirm{width:min(560px,100%);}
+.confirm-lead{text-align:center; font-size:.9rem; opacity:.85; margin:0 0 16px;}
+.confirm-grid{display:grid; gap:12px; margin:4px 0 14px;}
+@media (min-width:640px){ .confirm-grid{grid-template-columns:1fr 1fr;} }
+.confirm-card{
+  border:1px solid var(--line); border-radius:12px; background:var(--cream); padding:14px 16px;
+  display:flex; flex-direction:column; gap:10px;
+}
+.confirm-card h3{
+  margin:0; font-size:.72rem; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--green-700); font-weight:800;
+}
+.confirm-card-ref{border-color:#cfe0d3; background:#f2f7f1;}
+.confirm-rows{margin:0; display:grid; gap:8px;}
+.confirm-row{display:grid; gap:2px;}
+.confirm-label{font-size:.72rem; letter-spacing:.04em; text-transform:uppercase; opacity:.65;}
+.confirm-value{margin:0; font-size:.95rem; font-weight:600; overflow-wrap:anywhere;}
+.confirm-value.confirm-account{
+  font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:1.35rem; font-weight:800;
+  letter-spacing:.06em; color:var(--green-900);
+}
+.confirm-ref{
+  margin:0; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:1.35rem;
+  font-weight:800; letter-spacing:.06em; color:var(--green-700);
+}
+.confirm-copy{margin-top:auto; font-size:.8rem; padding:8px 10px;}
+.confirm-note{font-size:.85rem; opacity:.85; margin:0 0 16px; text-align:center;}

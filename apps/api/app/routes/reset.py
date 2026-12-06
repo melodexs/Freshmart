@@ -104,7 +104,9 @@ async def reset(request: Request):
     await db.save_user({**user, "passHash": new_hash})
     # Sessions issued before this second stop working; one signed in from now on is fine.
     # The same value is kept in memory and in the database so they can never disagree.
-    cutoff = int(time.time())
+    # Stored in milliseconds, aligned to the second: a session signed in during this same second
+    # is still accepted, and every earlier one is not.
+    cutoff = int(time.time()) * 1000
     auth.revoke_sessions_before(user["email"], cutoff)
     cutoffs = await db.get_setting("session_cutoffs", {}) or {}
     cutoffs[user["email"]] = cutoff

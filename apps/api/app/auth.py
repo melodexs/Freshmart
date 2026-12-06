@@ -44,8 +44,18 @@ _revoked_before: dict[str, int] = {}
 
 
 def revoke_sessions_before(email: str, when: int) -> None:
-    """Called after a reset: any session issued before `when` stops working immediately."""
-    _revoked_before[email] = when
+    """Called after a password change: any session issued before `when` stops working.
+
+    `when` is in milliseconds. Seconds are accepted and scaled, so a value written by an older
+    version of the app still revokes the right sessions after a restart.
+    """
+    _revoked_before[email] = int(when) * 1000 if int(when) < 10**11 else int(when)
+
+
+def _issued_ms(claims: dict) -> int:
+    if claims.get("iat_ms"):
+        return int(claims["iat_ms"])
+    return int(claims.get("iat", 0)) * 1000
 
 
 def current_user(request: Request) -> dict | None:
@@ -58,7 +68,7 @@ def current_user(request: Request) -> dict | None:
     except jwt.PyJWTError:
         return None
     cutoff = _revoked_before.get(payload.get("email", ""))
-    if cutoff and int(payload.get("iat", 0)) < cutoff:
+    if cutoff and _issued_ms(payload) < cutoff:
         return None
     return payload
 
@@ -86,19 +96,31 @@ def check_staff_key(supplied: str) -> bool:
     return hmac.compare_digest(supplied.encode(), key.encode())
 
 
-def sign_staff_token(admin: dict | None = None) -> str:
-    """A staff session. With no admin it is the shared-key session (level 'staff', no name)."""
+def sign_staff_token(admin: dict | None = None, issued_at_ms: int | None = None) -> str:
+    """A staff session. With no admin it is the shared-key session (level 'staff', no name).
+
+    `issued_at_ms` exists for one case: right after a password change, the replacement cookie is
+    stamped with the revocation cutoff itself, so it is the only session that survives. The
+    standard `iat` stays in the present, so token validation never sees a future timestamp.
+    """
     now = int(time.time())
-    claims = {"role": "staff", "iat": now, "exp": now + STAFF_TTL_SECONDS}
+    claims = {
+        "role": "staff",
+        "iat": now,
+        "iat_ms": int(issued_at_ms) if issued_at_ms else int(time.time() * 1000),
+        "exp": now + STAFF_TTL_SECONDS,
+    }
     if admin:
         claims.update({"level": admin["role"], "email": admin["email"], "name": admin["name"]})
     return jwt.encode(claims, config.JWT_SECRET, algorithm="HS256")
 
 
-def set_staff_cookie(response: Response, admin: dict | None = None) -> None:
+def set_staff_cookie(
+    response: Response, admin: dict | None = None, issued_at_ms: int | None = None
+) -> None:
     response.set_cookie(
         STAFF_COOKIE,
-        sign_staff_token(admin),
+        sign_staff_token(admin, issued_at_ms),
         max_age=STAFF_TTL_SECONDS,
         httponly=True,
         samesite="strict",
@@ -111,6 +133,14 @@ def clear_staff_cookie(response: Response) -> None:
     response.delete_cookie(STAFF_COOKIE, path="/api/store")
 
 
+def _staff_claims_ok(c: dict) -> bool:
+    """A staff token is valid if its role is staff and no later password change killed it."""
+    if c.get("role") != "staff":
+        return False
+    cutoff = _revoked_before.get(c.get("email", ""))
+    return not (cutoff and _issued_ms(c) < cutoff)
+
+
 def is_staff(request: Request) -> bool:
     if not config.STORE_STAFF_KEY and not config.IS_PRODUCTION:
         return True  # open in local development only
@@ -121,7 +151,7 @@ def is_staff(request: Request) -> bool:
     if not token:
         return False
     try:
-        return jwt.decode(token, config.JWT_SECRET, algorithms=["HS256"]).get("role") == "staff"
+        return _staff_claims_ok(jwt.decode(token, config.JWT_SECRET, algorithms=["HS256"]))
     except jwt.PyJWTError:
         return False
 
@@ -136,12 +166,15 @@ def staff_identity(request: Request) -> dict:
             c = jwt.decode(token, config.JWT_SECRET, algorithms=["HS256"])
         except jwt.PyJWTError:
             c = {}
-        if c.get("role") == "staff":
+        if _staff_claims_ok(c):
             return {
                 "name": c.get("name") or "Shared staff key",
                 "email": c.get("email", ""),
                 "level": c.get("level", "staff"),
             }
+        # A token that was revoked by a password change must not fall back to a dev identity.
+        if c:
+            return {"name": "Signed out", "email": "", "level": "staff"}
     if not config.STORE_STAFF_KEY and not config.IS_PRODUCTION:
         return {"name": "Local development", "email": "", "level": "owner"}
     return {"name": "Shared staff key", "email": "", "level": "staff"}

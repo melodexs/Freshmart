@@ -339,7 +339,24 @@ function orderRow(o, reload) {
   const next = needs ? [] : ({ "Awaiting payment": ["Cancelled"], "Payment confirmed": ["Preparing your order", "Cancelled"], "Awaiting delivery — pay on arrival": ["Preparing your order", "Cancelled"], "Preparing your order": ["Ready for dispatch", "Cancelled"], "Ready for dispatch": ["Out for delivery", "Cancelled"], "Out for delivery": ["Delivered"] }[o.status] || []);
   const move = next.length ? h("select", { "aria-label": "Move order " + o.id, onchange: async (e) => {
     const to = e.target.value; if (!to) return;
-    if (to === "Cancelled" && !confirm(`Cancel order ${o.id}? Its stock goes back on the shelf.`)) { e.target.value = ""; return; }
+    if (to === "Cancelled") {
+      e.target.value = "";
+      // A Freshmart dialog, not window.confirm. It stays open and explains itself if the call fails.
+      await window.freshmartDialog.confirm({
+        title: "Cancel this order?",
+        orderRef: o.id,
+        message: `The customer's order will be cancelled and its stock goes back on the shelf. This cannot be undone.`,
+        confirmLabel: "Yes, cancel order",
+        cancelLabel: "Keep order",
+        busyLabel: "Cancelling…",
+        action: async () => {
+          await api(`/orders/${encodeURIComponent(o.id)}/status`, { method: "POST", body: { status: "Cancelled" } });
+          toast(`${o.id}: Cancelled`);
+          reload();
+        },
+      });
+      return;
+    }
     try { await api(`/orders/${encodeURIComponent(o.id)}/status`, { method: "POST", body: { status: to } }); toast(`${o.id}: ${to}`); reload(); } catch (err) { toast(err.message, true); e.target.value = ""; }
   } }, h("option", { value: "", text: "Move to…" }), next.map((s) => h("option", { value: s, text: s }))) : h("span", { class: "muted", text: "Final" });
   const pay = o.status === "Awaiting payment" ? h("button", { class: "btn sm primary", style: "margin-bottom:6px", onclick: () => confirmPayment(o, reload), text: "Confirm payment" }) : null;

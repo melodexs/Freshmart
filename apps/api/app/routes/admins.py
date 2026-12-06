@@ -199,9 +199,18 @@ async def change_password(request: Request):
     await db.update_admin(
         a["email"], passHash=await run_in_threadpool(_hash, new), mustChange=False
     )
+    # A password change ends every session opened with the old one, on every device. The value is
+    # kept in memory and in the database, so a restart cannot quietly revive an old cookie.
+    # Millisecond precision, so a cookie minted in this same second by another device is older
+    # than the cutoff too. The replacement cookie is stamped with the cutoff itself.
+    cutoff = int(time.time() * 1000)
+    auth.revoke_sessions_before(a["email"], cutoff)
+    cutoffs = await db.get_setting("session_cutoffs", {}) or {}
+    cutoffs[a["email"]] = cutoff
+    await db.set_setting("session_cutoffs", cutoffs)
     await db.add_audit(a["name"], "admin_password_changed", a["email"], {})
     resp = JSONResponse({"ok": True})
-    auth.set_staff_cookie(resp, {**a, "mustChange": False})  # fresh session after the change
+    auth.set_staff_cookie(resp, {**a, "mustChange": False}, issued_at_ms=cutoff)
     return resp
 
 
