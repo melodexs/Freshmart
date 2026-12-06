@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-06 — Admin access, cancellation dialog, clearer payment details
+
+- Admin password changes now sign out every older session, on every device, and the cutoff is
+  stored so a restart cannot revive an old cookie. Staff tokens are checked against it too.
+- New maintenance tool `scripts/admin_password.py` lists admins and resets one password with a
+  bcrypt hash, a session revocation and an audit entry. It prints no secret.
+- Cancelling an order uses a Freshmart dialog (order reference, Keep order / Yes, cancel order,
+  loading state, error kept on screen) instead of the browser's confirm box.
+- The order confirmation shows Payment details (bank, account name, account number) and Your order
+  reference as two separate cards, each with its own copy button.
+
 ## December 2026
 
 - **New-order notifications for the manager.** When an order is committed, the shop can email the

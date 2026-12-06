@@ -83,9 +83,21 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
     <div class="confirm-icon">✅</div>
     <h2 id="confirmTitle" style="text-align:center;">Order placed</h2>
-    <p style="text-align:center;font-size:.9rem;opacity:.8;" id="confirmText"></p>
+    <p class="confirm-lead" id="confirmText"></p>
     <div class="pay-panel" id="payPanel" hidden></div>
-    <button class="btn-ghost" id="copyRef" type="button">Copy order reference</button>
+    <div class="confirm-grid">
+      <section class="confirm-card" id="payCard" hidden aria-labelledby="payCardTitle">
+        <h3 id="payCardTitle">Payment details</h3>
+        <dl class="confirm-rows" id="payRows"></dl>
+        <button class="btn-ghost confirm-copy" id="copyAccount" type="button">Copy account number</button>
+      </section>
+      <section class="confirm-card confirm-card-ref" aria-labelledby="refCardTitle">
+        <h3 id="refCardTitle">Your order reference</h3>
+        <p class="confirm-ref" id="refValue"></p>
+        <button class="btn-ghost confirm-copy" id="copyRef" type="button">Copy order reference</button>
+      </section>
+    </div>
+    <p class="confirm-note" id="confirmNote"></p>
     <button class="btn-primary" id="confirmClose">Done</button>
     <button class="btn-ghost" id="confirmLogout" type="button" hx-post="/ui/logout" hx-target="#account-area" hx-swap="innerHTML">Sign out</button>
   </div>
