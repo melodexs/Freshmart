@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from .. import catalogue
+from .. import catalogue, monnify
 from ..templating import photo_for
 
 router = APIRouter()
@@ -19,4 +19,7 @@ async def list_products():
         "deliveryFee": await catalogue.delivery_fee(),
         "bank": await catalogue.bank_details(),
         "areas": await catalogue.delivery_areas(),
+        # So a checkout page that has been open for a while can re-check what the server can
+        # actually offer before it submits, instead of trusting the copy it loaded with.
+        "monnifyReady": await monnify.offered(),
     }

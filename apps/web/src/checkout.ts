@@ -1,4 +1,4 @@
-import { errorMessage, postJson } from "./api";
+import { errorMessage, postJson, type ApiFailure } from "./api";
 import { $, clear, h, hide, money, show } from "./dom";
 import {
   changeQty,
@@ -56,6 +56,8 @@ export function openCheckout(): void {
   placing = false;
   syncPayChoice();
   setStep(1);
+  // The page may have been open across a settings or gateway change.
+  void refreshPayAvailability();
 }
 
 function setStep(next: Step): void {
@@ -167,6 +169,25 @@ export function getBank(): Bank {
   return bank;
 }
 
+/** Ask the server what it can actually offer right now.
+ *
+ * The payment panel is built from the config the page loaded with. If the store's bank details
+ * are cleared, or the gateway is switched off, while the page is open, the customer would
+ * otherwise be offered a method the server will refuse. Cheap: one small GET, and the server
+ * still makes the real decision. */
+export async function refreshPayAvailability(): Promise<void> {
+  try {
+    const res = await fetch("/api/products", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const data = (await res.json()) as { bank?: Bank; monnifyReady?: boolean };
+    setBankDetails(data.bank);
+    setMonnifyReady(Boolean(data.monnifyReady));
+    if (step === 3) renderPayPanel();
+  } catch {
+    // Offline or a failed refresh: keep what we have, the server still checks the order.
+  }
+}
+
 function renderSummary(): void {
   const box = $("coSummary");
   clear(box);
@@ -276,8 +297,11 @@ async function placeOrder(): Promise<void> {
     }
   }
   if (!selectedPay) return msg("Please choose how you would like to pay.");
+  // Re-check with the server before submitting: a page opened earlier may be offering a
+  // payment method that has since been switched off.
+  await refreshPayAvailability();
   if (selectedPay === "before" && !bank.ready && !monnifyReady)
-    return msg("Pay before delivery is not available right now.");
+    return msg("Pay before delivery is not available right now. Please choose pay on delivery.");
 
   const items = lines().map((l) => {
     const [productId, optionIndex] = l.key.split("|");
@@ -305,7 +329,16 @@ async function placeOrder(): Promise<void> {
     hide($("checkoutOverlay"));
     onOrderPlaced(data.order, data.payment ?? null);
   } catch (err) {
+    const failure = err as ApiFailure;
     msg(errorMessage(err, "Couldn't place your order. Please try again."));
+    if (failure?.status === 401) {
+      // The session no longer matches an account: ask for a fresh sign-in instead of leaving
+      // the customer pressing Place order on a cookie the store cannot use.
+      hide($("checkoutOverlay"));
+      promptSignIn(errorMessage(err, "Please sign in again to place your order."));
+    } else if (failure?.status === 409) {
+      await refreshPayAvailability();
+    }
   } finally {
     placing = false;
     btn.disabled = false;

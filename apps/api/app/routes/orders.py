@@ -39,6 +39,26 @@ def naira(n: int) -> str:
     return f"{n:,}"
 
 
+LOST_ACCOUNT = (
+    "Your account is no longer available on this store. Please sign in again, "
+    "or create a new account, and place your order."
+)
+
+
+def _lost_account(exc: Exception) -> bool:
+    """True when the database refused the order because the customer's row is gone.
+
+    A cookie can outlive its account: the customer was removed, or the store's data was
+    restored or replaced. The insert then hits the orders.user_email foreign key. That is a
+    customer problem with a clear answer, not a server fault, so it must not surface as a
+    generic 500.
+    """
+    if type(exc).__name__ == "ForeignKeyViolationError":
+        return True
+    text = str(exc).lower()
+    return "orders_user_email_fkey" in text or "foreign key" in text
+
+
 @router.post("")
 @router.post("/")
 async def place_order(
@@ -86,6 +106,10 @@ async def place_order(
         return err(
             400, "Sorry, we do not deliver to that area yet. Please choose one from the list."
         )
+    # The signed-in cookie must still match a real customer, or the order cannot be saved.
+    # Checked before anything is reserved, so a lost account costs the customer nothing.
+    if not await db.get_user_by_email(user["email"]):
+        return err(401, LOST_ACCOUNT)
     customer_name = " ".join(str(body.get("name") or "").split())[:80]
     instructions = " ".join(str(body.get("instructions") or "").split())[:200]
 
@@ -181,11 +205,13 @@ async def place_order(
         return err(409, "Sorry, that code has just been used up. Please remove it and try again.")
     try:
         await db.add_order(order)
-    except Exception:
+    except Exception as exc:
         for pid, q in reserved:
             await db.adjust_stock(pid, q)
         if discount:
             await db.release_discount(order["id"])
+        if _lost_account(exc):
+            return err(401, LOST_ACCOUNT)
         raise
     for pid, q in reserved:
         product = await db.get_product(pid)
