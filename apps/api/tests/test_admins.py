@@ -55,7 +55,7 @@ def test_first_owner_is_created_once_with_nigerian_number_and_hashed_password(sh
     a = run(db.get_admin(OWNER["email"]))
     assert a["role"] == "owner" and a["phone"] == "08130055678" and a["mustChange"] is True
     assert FIRST not in a["passHash"] and a["passHash"].startswith("$2")
-    assert run(admins.seed_first_owner()) == "an owner already exists"
+    assert run(admins.seed_first_owner()).code == "owner-exists"
     assert len(run(db.list_admins())) == 1
 
 
@@ -63,12 +63,12 @@ def test_seed_does_nothing_without_settings_and_rejects_bad_phone(client, monkey
     from app import config, db
     from app.routes import admins
 
-    assert run(admins.seed_first_owner()) == "no first owner configured"
+    assert run(admins.seed_first_owner()).code == "not-configured"
     monkeypatch.setattr(config, "FIRST_OWNER_NAME", "Someone Real")
     monkeypatch.setattr(config, "FIRST_OWNER_EMAIL", "a@b.com")
     monkeypatch.setattr(config, "FIRST_OWNER_PHONE", "12345")
     monkeypatch.setattr(config, "FIRST_OWNER_PASSWORD", "longenough1")
-    assert "incomplete or invalid" in run(admins.seed_first_owner())
+    assert run(admins.seed_first_owner()).code == "invalid"
     assert run(db.list_admins()) == []
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-06 — First-owner seeding says what it decided
+
+- Start-up now prints one line, `First-owner setup: ...`, for the result of `seed_first_owner()`,
+  which was previously discarded. It distinguishes: no configuration, an owner already exists,
+  settings invalid (naming the fields, never their values), the email already exists as a non-owner
+  admin, the owner was created, and a database failure (`First-owner setup failed: <ExceptionType>`,
+  which still stops start-up as before).
+- `seed_first_owner()` returns a small `OwnerSeed` result (`code` + safe `detail`) instead of a bare
+  string. Validation, hashing, the forced password change and the audit entry are unchanged; seeding
+  never creates, promotes or overwrites an account it was not asked to create.
+- The log line never carries a password, hash, phone number, email address, name, environment-variable
+  value or connection string. `docs/admin-access.md` explains how to read each outcome.
+- Tests: `tests/test_first_owner_startup.py` covers all nine situations and asserts the log is free of
+  every configured value.
+
 ## 2026-12-06 — Admin access, cancellation dialog, clearer payment details
 
 - Admin password changes now sign out every older session, on every device, and the cutoff is

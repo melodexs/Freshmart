@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import secrets
 import time
+from dataclasses import dataclass
 
 import bcrypt
 from fastapi import APIRouter, Depends, Request
@@ -87,7 +88,39 @@ def password_problem(pw: str, a: dict | None = None) -> str:
     return ""
 
 
-async def seed_first_owner() -> str:
+@dataclass(frozen=True)
+class OwnerSeed:
+    """What first-owner seeding did, in words that are safe to print at start-up.
+
+    `code` is for tests and future automation; `detail` is the sentence the start-up log shows.
+    Neither ever carries a password, a phone number, an email address or a name, so the line can
+    be pasted into a support conversation without leaking the account it describes.
+    """
+
+    code: str
+    detail: str
+
+    def __str__(self) -> str:
+        return self.detail
+
+
+#: Why seeding stopped, and the sentence to log for it.
+NOT_CONFIGURED = OwnerSeed(
+    "not-configured",
+    "no first owner configured (FIRST_OWNER_EMAIL and FIRST_OWNER_PASSWORD are both required)",
+)
+OWNER_EXISTS = OwnerSeed(
+    "owner-exists", "an owner already exists, so nothing was created or changed"
+)
+CREATED = OwnerSeed("created", "first owner created; the password must be changed at first sign-in")
+EMAIL_TAKEN = OwnerSeed(
+    "email-taken",
+    "that email is already an admin but not an owner, so no owner was created; "
+    "sign in with it, or set FIRST_OWNER_EMAIL to an address that is not an admin yet",
+)
+
+
+async def seed_first_owner() -> OwnerSeed:
     """Create the first owner from the FIRST_OWNER_* settings, only if no owner exists yet.
 
     Returns what happened, for the start-up log. It never overwrites or re-creates anyone,
@@ -96,14 +129,26 @@ async def seed_first_owner() -> str:
     from .. import config
 
     if not (config.FIRST_OWNER_EMAIL and config.FIRST_OWNER_PASSWORD):
-        return "no first owner configured"
+        return NOT_CONFIGURED
     if any(a["role"] == "owner" for a in await db.list_admins()):
-        return "an owner already exists"
+        return OWNER_EXISTS
     email = clean_email(config.FIRST_OWNER_EMAIL)
     local = phone.normalise(config.FIRST_OWNER_PHONE)
     name = config.FIRST_OWNER_NAME.strip()
-    if not email or not local or len(name) < 2 or len(config.FIRST_OWNER_PASSWORD) < 8:
-        return "first owner settings are incomplete or invalid"
+    # Name the fields, never their values: this is what makes a failed setup diagnosable.
+    wrong = []
+    if len(name) < 2:
+        wrong.append("FIRST_OWNER_NAME (at least 2 characters)")
+    if not email:
+        wrong.append("FIRST_OWNER_EMAIL (not a valid address)")
+    if not local:
+        wrong.append("FIRST_OWNER_PHONE (not a valid Nigerian mobile number)")
+    if len(config.FIRST_OWNER_PASSWORD) < 8:
+        wrong.append("FIRST_OWNER_PASSWORD (at least 8 characters)")
+    if wrong:
+        return OwnerSeed(
+            "invalid", "first owner settings are incomplete or invalid: " + "; ".join(wrong)
+        )
     made = await db.create_admin(
         {
             "email": email,
@@ -115,9 +160,10 @@ async def seed_first_owner() -> str:
             "createdBy": "first-owner setup",
         }
     )
-    if made:
-        await db.add_audit("first-owner setup", "admin_created", email, {"role": "owner"})
-    return "first owner created" if made else "that email is already an admin"
+    if not made:
+        return EMAIL_TAKEN
+    await db.add_audit("first-owner setup", "admin_created", email, {"role": "owner"})
+    return CREATED
 
 
 @router.post("/admin-login")
