@@ -208,7 +208,7 @@ async def place_order(
 
     # The order is committed and priced; tell the manager. A background task, so a slow or broken
     # provider can never delay the customer, and never undo a valid order.
-    background.add_task(notifications.order_placed, order)
+    background.add_task(notifications.notify_new_order, order)
 
     return {"order": order, "payment": payment}
 

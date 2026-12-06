@@ -62,7 +62,8 @@ def _naira(amount) -> str:
         return "NGN 0"
 
 
-def _post(payload: dict) -> bool:
+def _post(payload: dict) -> tuple[bool, str]:
+    """(accepted, short_reason). The reason is a fixed label, never the provider's body."""
     req = urllib.request.Request(
         "https://api.resend.com/emails",
         data=json.dumps(payload).encode(),
@@ -74,9 +75,12 @@ def _post(payload: dict) -> bool:
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 - fixed https URL
-            return 200 <= r.status < 300
-    except (urllib.error.URLError, TimeoutError, ValueError):
-        return False
+            return (200 <= r.status < 300, "" if r.status < 300 else f"http_{r.status}")
+    except urllib.error.HTTPError as e:
+        # The body can echo the recipient; the status code is enough to act on.
+        return False, f"http_{e.code}"
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return False, "network"
 
 
 async def send_reset(email: str, token: str) -> bool:
@@ -84,7 +88,7 @@ async def send_reset(email: str, token: str) -> bool:
     if not configured():
         return False
     link = f"{public_url()}/reset-password?token={token}"
-    return await run_in_threadpool(
+    ok, _ = await run_in_threadpool(
         _post,
         {
             "from": _env("EMAIL_FROM"),
@@ -93,13 +97,14 @@ async def send_reset(email: str, token: str) -> bool:
             "text": f"Use this link within 30 minutes to choose a new password:\n\n{link}\n\nIf you did not ask for this, ignore this email and your password stays the same.",
         },
     )
+    return ok
 
 
-async def send_new_order(ctx: dict) -> bool:
-    """Email the manager about a new order. True only if the provider accepted the message."""
+async def send_new_order(ctx: dict) -> tuple[bool, str]:
+    """Email the manager about a new order. (accepted, short_reason), never raises."""
     to = manager_address()
     if not configured() or not to:
-        return False
+        return False, "not configured"
     lines = [
         f"New order {ctx['id']}",
         "",

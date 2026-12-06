@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import os
 import threading
+import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import config
@@ -31,6 +33,7 @@ EMPTY = {
     "discounts": {},
     "discountUses": [],
     "admins": {},
+    "notificationJobs": [],
 }
 
 
@@ -711,3 +714,120 @@ async def update_admin(email: str, **fields) -> None:
         for k, v in fields.items():
             a[k] = datetime.now(UTC).isoformat().replace("+00:00", "Z") if k == "lastLogin" else v
         _write(data)
+
+
+# ---------------------------------------------------------------- notification outbox
+# One row per (order, channel). A job is claimed atomically before a provider is called, so two
+# workers can never send the same message, and a failed or interrupted attempt can be retried
+# instead of being lost. Times are UTC ISO strings, which sort correctly as text.
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _iso_in(seconds: int) -> str:
+    return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
+
+
+def _job(j: dict) -> dict:
+    return json.loads(json.dumps(j))
+
+
+async def ensure_notification_job(order_id: str, channel: str) -> bool:
+    """Create the job once per order and channel. False when it already existed."""
+    now = _now()
+    with _lock:
+        data = _read()
+        for j in data["notificationJobs"]:
+            if j.get("orderId") == order_id and j.get("channel") == channel:
+                return False
+        data["notificationJobs"].append(
+            {
+                "id": uuid.uuid4().hex,
+                "orderId": order_id,
+                "channel": channel,
+                "status": "pending",
+                "attempts": 0,
+                "lastError": "",
+                "nextAttemptAt": now,
+                "claimedAt": None,
+                "createdAt": now,
+                "updatedAt": now,
+            }
+        )
+        _write(data)
+        return True
+
+
+async def claim_notification_job(lease_seconds: int = 300) -> dict | None:
+    """Atomically take one due job, or one whose worker died holding it."""
+    now = _now()
+    stale_before = _iso_in(-lease_seconds)
+    with _lock:
+        data = _read()
+        for j in data["notificationJobs"]:
+            due = j.get("status") == "pending" and (j.get("nextAttemptAt") or "") <= now
+            abandoned = (
+                j.get("status") == "processing" and (j.get("claimedAt") or "") <= stale_before
+            )
+            if not (due or abandoned):
+                continue
+            j["status"] = "processing"
+            j["attempts"] = int(j.get("attempts") or 0) + 1
+            j["claimedAt"] = now
+            j["updatedAt"] = now
+            _write(data)
+            return _job(j)
+    return None
+
+
+async def finish_notification_job(
+    job_id: str, status: str, error: str = "", next_attempt_at: str | None = None
+) -> None:
+    now = _now()
+    with _lock:
+        data = _read()
+        for j in data["notificationJobs"]:
+            if j.get("id") == job_id:
+                j["status"] = status
+                j["lastError"] = (error or "")[:200]
+                j["nextAttemptAt"] = next_attempt_at or j.get("nextAttemptAt") or now
+                j["claimedAt"] = None
+                j["updatedAt"] = now
+                _write(data)
+                return
+
+
+async def retry_notification_job(job_id: str) -> bool:
+    """Put a failed job back in the queue. A sent job is never re-queued."""
+    now = _now()
+    with _lock:
+        data = _read()
+        for j in data["notificationJobs"]:
+            if j.get("id") == job_id and j.get("status") in ("pending", "failed"):
+                j["status"] = "pending"
+                j["nextAttemptAt"] = now
+                j["claimedAt"] = None
+                j["updatedAt"] = now
+                _write(data)
+                return True
+    return False
+
+
+async def list_notification_jobs(status: str | None = None, limit: int = 100) -> list[dict]:
+    with _lock:
+        jobs = _read()["notificationJobs"]
+        picked = [j for j in jobs if not status or j.get("status") == status]
+    picked.sort(key=lambda j: j.get("updatedAt") or "", reverse=True)
+    return [_job(j) for j in picked[: max(1, min(limit, 500))]]
+
+
+async def notification_counts() -> dict:
+    with _lock:
+        jobs = _read()["notificationJobs"]
+    counts = {"pending": 0, "processing": 0, "sent": 0, "failed": 0}
+    for j in jobs:
+        if j.get("status") in counts:
+            counts[j["status"]] += 1
+    return counts

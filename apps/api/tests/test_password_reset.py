@@ -38,7 +38,7 @@ def email_on(monkeypatch):
 
     def fake_post(payload):
         sent.append(payload)
-        return True
+        return True, ""
 
     monkeypatch.setattr(mailer, "_post", fake_post)
     return sent

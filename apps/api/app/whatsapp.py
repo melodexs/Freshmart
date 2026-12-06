@@ -95,7 +95,8 @@ def template_parameters(ctx: dict) -> list[str]:
     ]
 
 
-def _post(payload: dict) -> bool:
+def _post(payload: dict) -> tuple[bool, str]:
+    """(accepted, short_reason). Never the provider body: it can echo the number."""
     phone_id = _env("WHATSAPP_PHONE_NUMBER_ID")
     version = _env("WHATSAPP_GRAPH_VERSION") or "v21.0"
     req = urllib.request.Request(
@@ -109,17 +110,19 @@ def _post(payload: dict) -> bool:
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 - fixed https URL
-            return 200 <= r.status < 300
-    except (urllib.error.URLError, TimeoutError, ValueError):
+            return (200 <= r.status < 300, "" if r.status < 300 else f"http_{r.status}")
+    except urllib.error.HTTPError as e:
+        return False, f"http_{e.code}"
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         # Deliberately quiet: the error body can echo the number and the token header must never
-        # be logged. The caller records "failed" on the order instead.
-        return False
+        # be logged. The caller records the short label only.
+        return False, "network"
 
 
-async def send_new_order(ctx: dict) -> str:
-    """ "sent", "off" or "failed". Never raises, never blocks the order."""
+async def send_new_order(ctx: dict) -> tuple[bool, str]:
+    """(accepted, short_reason). Never raises, never blocks the order."""
     if not configured():
-        return "off"
+        return False, "not configured"
     payload = {
         "messaging_product": "whatsapp",
         "to": manager_number(),
@@ -138,7 +141,6 @@ async def send_new_order(ctx: dict) -> str:
         },
     }
     try:
-        ok = await run_in_threadpool(_post, payload)
+        return await run_in_threadpool(_post, payload)
     except Exception:  # noqa: BLE001 - a notification must never break an order
-        return "failed"
-    return "sent" if ok else "failed"
+        return False, "error"

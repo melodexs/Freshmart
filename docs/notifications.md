@@ -82,20 +82,42 @@ placed.
 Until all four required variables are set, `whatsapp.configured()` is false, the dashboard shows the
 specific missing item, and no request is made to Meta.
 
-## Failure behaviour
+## The outbox, and what happens when a provider fails
 
+Each (order, channel) pair is one row in `notification_jobs` with a status
+(`pending`, `processing`, `sent`, `failed`), an attempt count, a short last error and a next retry
+time. That replaced an earlier marker on the order that could suppress a message forever after a
+single failure.
+
+- Jobs are queued only after the order is committed, and only for channels that are configured.
+- A worker claims a job **atomically** before calling a provider: one statement with
+  `FOR UPDATE SKIP LOCKED` on Postgres, one lock-and-mark on the JSON store. Two workers can never
+  send the same message.
+- A worker that dies mid-send leaves a `processing` row. After a 5 minute lease it is claimed again
+  and retried, so a crash cannot lose the notification.
+- A failed attempt goes back to `pending` with a backoff (30s, 2m, 10m, 30m, 2h). After six
+  attempts the job becomes `failed` and stops retrying.
+- Retries are idempotent per job: a job that reached `sent` is never re-queued, so a retry cannot
+  produce a second successful message.
+- The two channels are separate jobs. One failing never blocks or retries the other.
+- A channel that is switched off produces no job at all; if it is switched off between queueing and
+  sending, the job ends `failed` with the reason `not configured` rather than looping.
 - Notifications run as a background task after the response, so a slow provider never delays the
-  customer.
-- Every provider call is wrapped: a failure is recorded as `failed` on the order's
-  `paymentDetail.notified` and the order is untouched.
-- One order notifies once. The claim is written on the order before sending, so a retried call, a
-  duplicate task or a status change cannot send a second message.
-- Status changes never notify: only order creation does.
-- Provider error bodies are never logged, because they can echo the recipient number; the token is
-  never logged at all.
+  customer, and nothing is ever queued for orders that already exist.
 
-## Checking the configuration
+Accepted limitation: if the process dies after a provider accepted a message but before the row was
+marked `sent`, the retry sends it again. The window is one provider call, and the alternative
+(losing the notification) was judged worse.
 
-`GET /api/store/admin/alerts` (staff key) returns `channels` (dashboard, email, whatsapp, sms) and
-`channelSetup`, which carries a plain-language reason per channel. No token or number is ever
-returned.
+## Staff view and manual retry
+
+- `GET /api/store/admin/notifications?status=failed` (staff auth) lists jobs with the order id,
+  channel, status, attempts, last error and timestamps. Only fixed labels such as `http_401`,
+  `network`, `not configured` or `error` are stored, never a provider body, a token or the manager's
+  address.
+- `POST /api/store/admin/notifications/{job_id}/retry` re-queues a `failed` job and tries it at
+  once. A `sent` job is refused with 409, so nothing is sent twice.
+- The admin Overview shows a Notifications panel with the failed jobs and a Retry button, and the
+  alert banner states plainly whether email and WhatsApp are on or off, with the reason.
+- `GET /api/store/admin/alerts` also carries `channels` and `channelSetup` (per-channel ready flag,
+  provider and reason) plus `queue` counts.

@@ -6,6 +6,10 @@
   manager (through the existing Resend mailer) and message them on WhatsApp (Meta Cloud API). Both
   are off until configured, the dashboard says why, a broken provider can never fail an order, and
   one order notifies once. See docs/notifications.md for what has to be set up.
+- **Notification outbox with retries.** New-order notifications now go through a durable per-order,
+  per-channel job (pending, processing, sent, failed) claimed atomically, retried with backoff and
+  surfaced to staff with a manual retry. A single provider failure or a crashed worker can no longer
+  suppress the manager's message, and a sent job is never sent twice.
 - **Show/hide password.** Every password field on the customer and admin screens has an eye button
   that reveals what was typed and masks it again. The field stays masked by default and the button
   never submits the form.

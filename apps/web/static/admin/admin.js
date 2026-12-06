@@ -143,6 +143,33 @@ async function pollAlerts() {
     if ($("#title").textContent === "Overview" && !document.hidden) refreshAlertBanner();
   } catch { /* offline or signed out: the next poll tries again */ }
 }
+function channelsLine(d) {
+  const setup = (d && d.channelSetup) || {};
+  const email = setup.email || {}, wa = setup.whatsapp || {};
+  const say = (name, c) => c.ready ? `${name} is on` : `${name} is off${c.reason ? ` (${c.reason})` : ""}`;
+  const failed = (setup.queue && setup.queue.failed) || 0;
+  let line = `These alerts show only while the dashboard is open. ${say("Email", email)}; ${say("WhatsApp", wa)}.`;
+  if (failed) line += ` ${failed} notification${failed === 1 ? "" : "s"} failed to send; see Notifications below.`;
+  return line;
+}
+async function notificationsPanel() {
+  let d;
+  try { d = await api("/notifications?status=failed"); } catch { return null; }
+  const jobs = d.jobs || [];
+  const retry = (j, btn) => async () => {
+    btn.disabled = true;
+    try { await api(`/notifications/${j.id}/retry`, { method: "POST" }); toast(`Retrying ${j.channel} for ${j.orderId}`); }
+    catch (err) { toast(err.message); }
+    go("overview");
+  };
+  const rows = jobs.map((j) => h("tr", {},
+    h("td", { text: j.orderId }), h("td", { text: j.channel }), h("td", { text: String(j.attempts) }),
+    h("td", { text: j.lastError || "—" }),
+    h("td", {}, h("button", { class: "btn", text: "Retry", onclick: (e) => retry(j, e.target)() }))));
+  return h("div", { class: "panel" }, h("h2", { text: "Notifications" }),
+    h("p", { class: "muted", text: channelsLine({ channelSetup: d.setup }) }),
+    table(["Order", "Channel", "Tries", "Last error", ""], rows, "No failed notifications."));
+}
 function alertBanner() {
   const d = alertState;
   if (!d.newCount && !d.waitingCount) return null;
@@ -151,7 +178,7 @@ function alertBanner() {
   if (d.waitingCount) parts.push(`${d.waitingCount} waiting to be processed. `);
   return h("div", { class: "alert-banner", role: "status", id: "alertBanner" },
     h("div", {}, ...parts, h("button", { class: "link", onclick: () => go("orders"), text: "Open orders" }),
-      h("div", { class: "muted", text: "These alerts show only while the dashboard is open. Email, WhatsApp and SMS alerts are not switched on yet." })),
+      h("div", { class: "muted", text: channelsLine(d) })),
     d.newest.length ? h("ul", {}, d.newest.map((o) => h("li", {}, h("strong", { text: o.id }), ` ${naira(o.total)} · ${o.city} · ${when(o.date)}`))) : null);
 }
 function refreshAlertBanner() {
@@ -188,7 +215,8 @@ async function overview(root) {
       h("div", { class: "panel" }, h("h2", { text: "Low stock" }),
         d.lowStock.length ? h("div", {}, d.lowStock.map((p) => h("p", {}, h("strong", { text: p.name }), " ", h("span", { class: "pill " + (p.stock === 0 ? "bad" : "warn"), text: p.stock === 0 ? "Out" : p.stock + " left" })))) : h("p", { class: "muted", text: "All tracked products are well stocked." }))),
     h("div", { class: "panel" }, h("h2", { text: "Recent orders" }),
-      table(["Order", "Total", "Status", "When"], d.recent.map((o) => h("tr", {}, h("td", { text: o.id }), h("td", { text: naira(o.total) }), h("td", {}, pill(o.status)), h("td", { text: when(o.date) }))), "No orders yet."))
+      table(["Order", "Total", "Status", "When"], d.recent.map((o) => h("tr", {}, h("td", { text: o.id }), h("td", { text: naira(o.total) }), h("td", {}, pill(o.status)), h("td", { text: when(o.date) }))), "No orders yet.")),
+    await notificationsPanel()
   );
 }
 

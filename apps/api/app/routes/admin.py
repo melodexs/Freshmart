@@ -13,7 +13,17 @@ from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from .. import auth, catalogue, db, discounts, images, order_status, payments, social
+from .. import (
+    auth,
+    catalogue,
+    db,
+    discounts,
+    images,
+    notifications,
+    order_status,
+    payments,
+    social,
+)
 from .products import with_photo
 
 MEDIA_RE = re.compile(r"/media/im[0-9a-f]{16}")
@@ -616,3 +626,27 @@ async def save_discount_code(request: Request):
         rule,
     )
     return {"code": rule}
+
+
+@router.get("/notifications")
+async def list_notifications(status: str | None = None, limit: int = 100):
+    """The notification outbox: what was sent, what is waiting, and what gave up.
+
+    Only fixed labels are returned (http_401, network, not configured); never a provider body,
+    a token, or the manager's address. Order ids let staff find the order in the feed.
+    """
+    if status not in (None, "pending", "processing", "sent", "failed"):
+        return err(400, "Unknown notification status.")
+    return {
+        "jobs": await notifications.jobs(status, limit),
+        "setup": await notifications.status(),
+    }
+
+
+@router.post("/notifications/{job_id}/retry")
+async def retry_notification(job_id: str):
+    """Try a failed notification again. A sent job is refused, so nothing is sent twice."""
+    if not await notifications.retry(job_id):
+        return err(409, "That notification was already sent or cannot be retried.")
+    await notifications.process_due(5)
+    return {"ok": True}

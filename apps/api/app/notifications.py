@@ -1,33 +1,52 @@
-"""New-order notifications for the shop manager.
+"""New-order notifications for the shop manager: a durable outbox with retries.
 
-One order event, two channels: an email through the existing Resend mailer and a WhatsApp
-Business Platform message through Meta's Cloud API. Both are optional and both are honest about
-it: when a channel is not configured the dashboard says so and nothing is sent.
+One order event, two channels: email through the existing Resend mailer and WhatsApp through
+Meta's Cloud API. Both are optional and both are honest about it.
+
+Why an outbox instead of a marker on the order: a message that was claimed but never delivered
+must be retried, not suppressed. Each (order, channel) pair is one job row with a status
+(pending, processing, sent, failed), an attempt count, a short last error and a next retry time.
+A worker claims a job atomically before calling a provider, so two workers cannot send the same
+message, and a worker that dies mid-send leaves a stale claim that is picked up again after the
+lease rather than lost forever.
 
 Rules this module keeps:
 
-* Nothing is sent until the order has been committed; the caller runs this after `db.add_order`.
-* A notification can never fail an order. Every call is wrapped, and the caller runs it as a
-  background task so the customer's response is never delayed by a slow provider.
-* One order event notifies once. The claim is written on the order itself before anything is
-  sent, so a retried call, a duplicate task or a status change cannot send a second message.
-* Everything shown in a message comes from the stored order, never from the request body.
+* Jobs are queued only after the order is committed, and only for channels that are configured.
+* A notification can never fail an order: everything is wrapped, and delivery runs in the
+  background, so a slow or broken provider never delays the customer.
+* Retries stop after MAX_ATTEMPTS and the job becomes failed, visible to the manager, who can
+  retry it by hand. A sent job is never re-queued.
+* Everything in a message comes from the stored order, never from the request body.
+* Provider errors are stored as short fixed labels (http_401, network, ...), never their bodies.
 
-The email needs RESEND_API_KEY, EMAIL_FROM and PUBLIC_URL (already used by password resets) plus
-MANAGER_EMAIL for the recipient. WhatsApp needs WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID and
-WHATSAPP_MANAGER_NUMBER, and because business-initiated messages must use an approved template,
-WHATSAPP_TEMPLATE_NAME as well. See docs/notifications.md.
+Configuration is in Render environment variables only; see docs/notifications.md.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import asyncio
+from datetime import UTC, datetime, timedelta
 
 from . import catalogue, db, mailer, order_status, whatsapp
+
+MAX_ATTEMPTS = 6
+LEASE_SECONDS = 300
+BACKOFF_SECONDS = (30, 120, 600, 1800, 7200)
 
 
 def now_iso() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+def iso_in(seconds: int) -> str:
+    return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
+
+
+def backoff_seconds(attempts: int) -> int:
+    """How long to wait before the next try, by how many tries have been made."""
+    i = max(0, min(int(attempts or 1) - 1, len(BACKOFF_SECONDS) - 1))
+    return BACKOFF_SECONDS[i]
 
 
 def pay_label(order: dict, bank_name: str) -> str:
@@ -62,38 +81,105 @@ async def order_context(order: dict) -> dict:
     }
 
 
-def _already_notified(order: dict) -> bool:
-    detail = order.get("paymentDetail") or {}
-    return bool(detail.get("notified"))
+def email_ready() -> bool:
+    return bool(mailer.configured() and mailer.manager_address())
 
 
-async def order_placed(order: dict) -> dict:
-    """Notify the manager that an order was placed. Safe to call twice; never raises."""
+def channel_ready(channel: str) -> bool:
+    return email_ready() if channel == "email" else whatsapp.configured()
+
+
+async def queue_for_order(order: dict) -> list[str]:
+    """Create one job per configured channel. Idempotent: a second call creates nothing new."""
+    queued = []
+    for channel in ("email", "whatsapp"):
+        if channel_ready(channel) and await db.ensure_notification_job(order["id"], channel):
+            queued.append(channel)
+    return queued
+
+
+async def notify_new_order(order: dict) -> dict:
+    """Queue the order's notifications and try them at once. Safe to call twice; never raises."""
     try:
         fresh = await db.get_order(order.get("id", "")) or order
-        if _already_notified(fresh):
-            return {"sent": False, "reason": "already notified"}
-        # Claim first: if the process dies mid-send we prefer a missed message to a duplicate one.
-        await db.merge_payment_detail(fresh["id"], {"notified": {"claimedAt": now_iso()}})
-        ctx = await order_context(fresh)
-        email_ok = await mailer.send_new_order(ctx)
-        whatsapp_result = await whatsapp.send_new_order(ctx)
-        result = {
-            "at": now_iso(),
-            "email": "sent" if email_ok else ("off" if not mailer.configured() else "failed"),
-            "whatsapp": whatsapp_result,
-        }
-        await db.merge_payment_detail(fresh["id"], {"notified": result})
-        return result
+        queued = await queue_for_order(fresh)
+        await process_due(5)
+        return {"queued": queued}
     except Exception:  # noqa: BLE001 - a notification must never break an order
-        return {"sent": False, "reason": "error"}
+        return {"queued": []}
 
 
-def status() -> dict:
-    """What is configured right now, for the admin dashboard and the setup docs."""
+async def _deliver(job: dict) -> None:
+    """Send one claimed job and record the outcome. Never raises."""
+    order = await db.get_order(job.get("orderId", ""))
+    if not order:
+        await db.finish_notification_job(job["id"], "failed", "order not found")
+        return
+    ctx = await order_context(order)
+    try:
+        if job.get("channel") == "email":
+            ok, reason = await mailer.send_new_order(ctx)
+        else:
+            ok, reason = await whatsapp.send_new_order(ctx)
+    except Exception:  # noqa: BLE001 - a provider must never break the worker
+        ok, reason = False, "error"
+    if ok:
+        await db.finish_notification_job(job["id"], "sent")
+        return
+    if reason == "not configured":
+        # The channel is switched off, not broken: no retry loop, and the reason says so.
+        await db.finish_notification_job(job["id"], "failed", "not configured")
+        return
+    attempts = int(job.get("attempts") or 1)
+    if attempts >= MAX_ATTEMPTS:
+        await db.finish_notification_job(job["id"], "failed", reason)
+        return
+    await db.finish_notification_job(
+        job["id"], "pending", reason, iso_in(backoff_seconds(attempts))
+    )
+
+
+async def process_due(limit: int = 10) -> int:
+    """Deliver whatever is due. Returns how many jobs were handled."""
+    handled = 0
+    for _ in range(max(1, limit)):
+        job = await db.claim_notification_job(LEASE_SECONDS)
+        if not job:
+            break
+        await _deliver(job)
+        handled += 1
+    return handled
+
+
+async def worker(stop: asyncio.Event, interval: float = 20.0) -> None:
+    """Retry loop for the app's lifetime. Waits one interval before its first pass."""
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval)
+            return
+        except TimeoutError:
+            pass
+        try:
+            await process_due(20)
+        except Exception:  # noqa: BLE001 - the worker must survive a bad pass
+            pass
+
+
+async def retry(job_id: str) -> bool:
+    """Put a failed job back in the queue. A sent job is refused."""
+    return await db.retry_notification_job(job_id)
+
+
+async def jobs(status: str | None = None, limit: int = 100) -> list[dict]:
+    return await db.list_notification_jobs(status, limit)
+
+
+async def status() -> dict:
+    """What is configured right now, plus the outbox counts, for the dashboard."""
+    counts = await db.notification_counts()
     return {
         "email": {
-            "ready": mailer.configured() and bool(mailer.manager_address()),
+            "ready": email_ready(),
             "provider": "Resend",
             "reason": mailer.not_configured_reason(),
         },
@@ -102,4 +188,5 @@ def status() -> dict:
             "provider": "Meta WhatsApp Cloud API",
             "reason": whatsapp.not_configured_reason(),
         },
+        "queue": counts,
     }

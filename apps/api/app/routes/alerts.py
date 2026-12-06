@@ -59,7 +59,7 @@ async def alerts():
             "sms": False,
         },
         # Why a channel is off, in words a shopkeeper can act on. Never a token or a number.
-        "channelSetup": notifications.status(),
+        "channelSetup": await notifications.status(),
     }
 
 
