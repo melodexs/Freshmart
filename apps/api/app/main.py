@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import auth, catalogue, config, db, payments
+from . import auth, catalogue, config, db, notifications, payments
 from .routes import account as account_routes
 from .routes import admin as admin_routes
 from .routes import admins as admins_routes
@@ -50,13 +50,19 @@ async def lifespan(app: FastAPI):
     # sweep is idempotent, so extra instances or an overlapping request are harmless.
     stop = asyncio.Event()
     sweeper = asyncio.create_task(payments.reservation_sweeper(stop))
+    # Deliver new-order notifications and retry the ones a provider refused. Waits one interval
+    # before its first pass, and the claim is atomic, so overlapping instances are harmless.
+    notifier = asyncio.create_task(notifications.worker(stop))
     try:
         yield
     finally:
         stop.set()
         sweeper.cancel()
+        notifier.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await sweeper
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await notifier
 
 
 app = FastAPI(title="OGS API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

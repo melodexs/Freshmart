@@ -2,6 +2,21 @@
 
 ## December 2026
 
+- **New-order notifications for the manager.** When an order is committed, the shop can email the
+  manager (through the existing Resend mailer) and message them on WhatsApp (Meta Cloud API). Both
+  are off until configured, the dashboard says why, a broken provider can never fail an order, and
+  one order notifies once. See docs/notifications.md for what has to be set up.
+- **Notification outbox with retries.** New-order notifications now go through a durable per-order,
+  per-channel job (pending, processing, sent, failed) claimed atomically, retried with backoff and
+  surfaced to staff with a manual retry. A single provider failure or a crashed worker can no longer
+  suppress the manager's message, and a sent job is never sent twice.
+- **Notification outbox.** Each order event is one durable job per channel with attempts, a short
+  error and a next retry time. Email carries a Resend idempotency key; WhatsApp cannot, which is
+documented as the one remaining duplicate risk.
+- **Show/hide password.** Every password field on the customer and admin screens has an eye button
+  that reveals what was typed and masks it again. The field stays masked by default and the button
+  never submits the form.
+
 - **Pay Before Delivery can be a plain bank transfer.** A new admin setting, `monnifyOffered`,
   stops the storefront offering a Monnify one-time account and shows the store's own bank details
   instead. The gateway stays configured, so webhooks and orders that already have an account keep

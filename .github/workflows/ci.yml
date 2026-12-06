@@ -52,7 +52,7 @@ jobs:
           cache-dependency-path: apps/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - name: Payment tests on PostgreSQL
-        run: python -m pytest -q tests/test_monnify_postgres.py
+        run: python -m pytest -q tests/test_monnify_postgres.py tests/test_notifications_postgres.py
 
   web:
     runs-on: ubuntu-latest
@@ -69,6 +69,8 @@ jobs:
       - run: npm ci
       - name: Type-check
         run: npm run typecheck
+      - name: Password toggle tests
+        run: node --test tests/*.test.mjs
       - name: Build and verify the committed bundle is current
         run: |
           npm run build

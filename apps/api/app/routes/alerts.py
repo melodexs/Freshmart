@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 
-from .. import auth, db, mailer, order_status
+from .. import auth, db, mailer, notifications, order_status, whatsapp
 
 router = APIRouter(dependencies=[Depends(auth.require_active_staff)])
 
@@ -54,10 +54,12 @@ async def alerts():
         # The truth about delivery outside the dashboard.
         "channels": {
             "dashboard": True,
-            "email": mailer.configured(),
-            "whatsapp": False,
+            "email": mailer.configured() and bool(mailer.manager_address()),
+            "whatsapp": whatsapp.configured(),
             "sms": False,
         },
+        # Why a channel is off, in words a shopkeeper can act on. Never a token or a number.
+        "channelSetup": await notifications.status(),
     }
 
 

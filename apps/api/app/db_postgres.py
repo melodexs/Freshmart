@@ -6,6 +6,7 @@ Same schema as the Node version, so an existing Render database keeps working.
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime
 
 import asyncpg
@@ -98,6 +99,20 @@ async def init() -> None:
               created TIMESTAMPTZ NOT NULL DEFAULT now(), updated TIMESTAMPTZ NOT NULL DEFAULT now(),
               PRIMARY KEY (email, product_id));
             CREATE INDEX IF NOT EXISTS reviews_product_idx ON reviews (product_id);
+            CREATE TABLE IF NOT EXISTS notification_jobs (
+              id TEXT PRIMARY KEY,
+              order_id TEXT NOT NULL,
+              channel TEXT NOT NULL,
+              status TEXT NOT NULL DEFAULT 'pending',
+              attempts INTEGER NOT NULL DEFAULT 0,
+              last_error TEXT NOT NULL DEFAULT '',
+              next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+              claimed_at TIMESTAMPTZ,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+              updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+              UNIQUE (order_id, channel));
+            CREATE INDEX IF NOT EXISTS notification_jobs_due_idx
+              ON notification_jobs (status, next_attempt_at);
             CREATE TABLE IF NOT EXISTS reset_tokens (
               hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires DOUBLE PRECISION NOT NULL);
             CREATE INDEX IF NOT EXISTS reset_tokens_email_idx ON reset_tokens (email);
@@ -964,3 +979,119 @@ async def update_admin(email: str, **fields) -> None:
         return
     async with _pool.acquire() as c:
         await c.execute(f"UPDATE admins SET {', '.join(sets)} WHERE email = $1", email, *vals)
+
+
+# ---------------------------------------------------------------- notification outbox
+# One row per (order, channel). The claim is one statement with SKIP LOCKED, so two workers never
+# take the same job, and a worker that dies mid-send leaves a stale "processing" row that is
+# claimed again after the lease instead of suppressing the message forever.
+
+
+def _job(r) -> dict:
+    def ts(v):
+        return v.isoformat().replace("+00:00", "Z") if v else None
+
+    return {
+        "id": r["id"],
+        "orderId": r["order_id"],
+        "channel": r["channel"],
+        "status": r["status"],
+        "attempts": int(r["attempts"] or 0),
+        "lastError": r["last_error"] or "",
+        "nextAttemptAt": ts(r["next_attempt_at"]),
+        "claimedAt": ts(r["claimed_at"]),
+        "createdAt": ts(r["created_at"]),
+        "updatedAt": ts(r["updated_at"]),
+    }
+
+
+async def ensure_notification_job(order_id: str, channel: str) -> bool:
+    """Create the job once per order and channel. False when it already existed."""
+    async with _pool.acquire() as c:
+        row = await c.fetchrow(
+            """INSERT INTO notification_jobs (id, order_id, channel)
+               VALUES ($1, $2, $3)
+               ON CONFLICT (order_id, channel) DO NOTHING
+               RETURNING id""",
+            uuid.uuid4().hex,
+            order_id,
+            channel,
+        )
+    return row is not None
+
+
+async def claim_notification_job(lease_seconds: int = 300) -> dict | None:
+    """Atomically take one due job, or one whose worker died holding it."""
+    async with _pool.acquire() as c:
+        row = await c.fetchrow(
+            """UPDATE notification_jobs
+               SET status = 'processing', claimed_at = now(), updated_at = now(),
+                   attempts = attempts + 1
+               WHERE id = (
+                 SELECT id FROM notification_jobs
+                 WHERE (status = 'pending' AND next_attempt_at <= now())
+                    OR (status = 'processing'
+                        AND claimed_at < now() - make_interval(secs => $1::int))
+                 ORDER BY next_attempt_at
+                 LIMIT 1
+                 FOR UPDATE SKIP LOCKED)
+               RETURNING *""",
+            lease_seconds,
+        )
+    return _job(row) if row else None
+
+
+async def finish_notification_job(
+    job_id: str, status: str, error: str = "", next_attempt_at: str | None = None
+) -> None:
+    # asyncpg wants a datetime for a timestamptz parameter, not an ISO string.
+    when = (
+        datetime.fromisoformat(next_attempt_at.replace("Z", "+00:00")) if next_attempt_at else None
+    )
+    async with _pool.acquire() as c:
+        await c.execute(
+            """UPDATE notification_jobs
+               SET status = $2, last_error = $3, claimed_at = NULL, updated_at = now(),
+                   next_attempt_at = COALESCE($4::timestamptz, next_attempt_at)
+               WHERE id = $1""",
+            job_id,
+            status,
+            (error or "")[:200],
+            when,
+        )
+
+
+async def retry_notification_job(job_id: str) -> bool:
+    """Put a failed job back in the queue. A sent job is never re-queued."""
+    async with _pool.acquire() as c:
+        row = await c.fetchrow(
+            """UPDATE notification_jobs
+               SET status = 'pending', next_attempt_at = now(), claimed_at = NULL,
+                   updated_at = now()
+               WHERE id = $1 AND status IN ('pending', 'failed')
+               RETURNING id""",
+            job_id,
+        )
+    return row is not None
+
+
+async def list_notification_jobs(status: str | None = None, limit: int = 100) -> list[dict]:
+    async with _pool.acquire() as c:
+        rows = await c.fetch(
+            """SELECT * FROM notification_jobs
+               WHERE ($1::text IS NULL OR status = $1)
+               ORDER BY updated_at DESC LIMIT $2""",
+            status,
+            max(1, min(limit, 500)),
+        )
+    return [_job(r) for r in rows]
+
+
+async def notification_counts() -> dict:
+    async with _pool.acquire() as c:
+        rows = await c.fetch("SELECT status, count(*) AS n FROM notification_jobs GROUP BY status")
+    counts = {"pending": 0, "processing": 0, "sent": 0, "failed": 0}
+    for r in rows:
+        if r["status"] in counts:
+            counts[r["status"]] = int(r["n"])
+    return counts
