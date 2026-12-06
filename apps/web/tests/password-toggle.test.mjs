@@ -162,3 +162,27 @@ test("non-password fields are left alone", () => {
   assert.equal(window.freshmartPasswordToggle.init(), 0);
   assert.equal(email.parentNode, field);
 });
+
+test("a form inserted after load gets one control, not two", () => {
+  // A live registry stands in for the page: querySelectorAll sees whatever has been added.
+  const registry = [];
+  const doc = makeDocument(registry);
+  const host = doc.createElement("div");
+  doc.body.appendChild(host);
+  const { window } = load(registry);
+  const add = () => {
+    const input = doc.createElement("input");
+    input.type = "password";
+    host.appendChild(input);
+    registry.push(input);
+    return input;
+  };
+  const first = add();
+  assert.equal(window.freshmartPasswordToggle.init(), 1);
+  // An HTMX swap adds a second field later; the script scans again, as it does after a swap.
+  const swapped = add();
+  assert.equal(window.freshmartPasswordToggle.init(), 1);
+  assert.equal(window.freshmartPasswordToggle.init(), 0);
+  assert.equal(first.parentNode.tagName, "SPAN");
+  assert.equal(swapped.parentNode.tagName, "SPAN");
+});
