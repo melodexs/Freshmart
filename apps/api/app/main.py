@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import auth, catalogue, config, db, notifications, payments
+from . import auth, catalogue, config, db, notifications, payments, staff_guard
 from .routes import account as account_routes
 from .routes import admin as admin_routes
 from .routes import admins as admins_routes
@@ -40,6 +40,12 @@ async def lifespan(app: FastAPI):
         for email, when in stored.items():
             if isinstance(when, int):
                 auth.revoke_sessions_before(email, when)
+    # A rotated shared staff key must also end sessions that were already signed in with the old
+    # one. The fingerprint lives in the store, so this holds across restarts and instances.
+    try:
+        await staff_guard.apply()
+    except Exception as e:
+        print(f"staff key check skipped at startup: {type(e).__name__}")
     seeded = await catalogue.seed_if_empty()
     if seeded:
         print(f"Catalogue was empty: loaded {seeded} starter products")
@@ -53,16 +59,21 @@ async def lifespan(app: FastAPI):
     # Deliver new-order notifications and retry the ones a provider refused. Waits one interval
     # before its first pass, and the claim is atomic, so overlapping instances are harmless.
     notifier = asyncio.create_task(notifications.worker(stop))
+    # Keep watching for a key rotation, so it does not depend on someone restarting the service.
+    guard = asyncio.create_task(staff_guard.watch(stop))
     try:
         yield
     finally:
         stop.set()
         sweeper.cancel()
         notifier.cancel()
+        guard.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await sweeper
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await notifier
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await guard
 
 
 app = FastAPI(title="OGS API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

@@ -63,10 +63,31 @@ To rotate it:
 1. Generate a new value: `./scripts/new-secret.sh` (64 hex characters). Do not commit it.
 2. Render dashboard → `freshmart-melodexs` → Environment → edit `STORE_STAFF_KEY` → paste → Save.
 3. Render restarts the service and redeploys the same commit; expect about a minute of downtime.
+4. Check: the old key is refused at sign-in, a session opened with the new key works, and a staff
+   cookie taken before the change is refused by any staff route.
 
 Impact: every browser signed in with the shared key is signed out and must enter the new key.
 Named admin accounts are unaffected because they use their own password. No data, order or payment
 setting changes.
+
+### How an old staff session is made to stop working
+
+A staff cookie is a signed JWT and contains no copy of the key, so replacing the key alone would
+only stop it working at *sign-in*: a cookie already issued would keep working until it expired
+(12 hours). `app/staff_guard.py` closes that gap.
+
+* The app stores a 16-character SHA-256 **fingerprint** of the configured key in the settings table
+  (`staff_key_rotation`), never the key. Its first run after this feature ships records the current
+  key, which signs out the shared-key sessions that existed at that moment.
+* When the fingerprint no longer matches the configured key, the app writes `staff_session_cutoff`
+  (milliseconds) and refuses shared-key sessions issued before it. The rotation is written to the
+  audit log as `staff_key_rotation`, with the fingerprint and the reason.
+* The cutoff is read back at startup and re-checked about once a minute while the app runs, so a
+  rotation applies even without a restart, and a restart never revives an old cookie.
+* The cutoff only governs sessions with no email, which are the shared-key ones. Named admins and
+  customers are governed by their own password cutoffs, so neither is signed out by a rotation.
+* `scripts/new-secret.sh` and Render remain the only places the key exists. Nothing reads the key
+  back out of the app.
 
 Handover: put the key in the team's password manager, or send it through a channel that is not the
 repository, a PR, a CI log or a screenshot. Prefer giving each person a named admin account and

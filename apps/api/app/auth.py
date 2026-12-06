@@ -41,6 +41,10 @@ def clear_auth_cookie(response: Response) -> None:
 # Sessions issued before a user's last password reset are dead. Only users who have reset appear here,
 # so the check on each request is a single dictionary lookup, with no database call.
 _revoked_before: dict[str, int] = {}
+# Shared-key staff sessions issued before this moment are dead. Kept apart from the per-admin
+# cutoffs above: rotating the shared key must not sign a named admin out, and a named admin's
+# password change must not sign the whole shared-key team out.
+_staff_cutoff: int = 0
 
 
 def revoke_sessions_before(email: str, when: int) -> None:
@@ -50,6 +54,21 @@ def revoke_sessions_before(email: str, when: int) -> None:
     version of the app still revokes the right sessions after a restart.
     """
     _revoked_before[email] = int(when) * 1000 if int(when) < 10**11 else int(when)
+
+
+def revoke_staff_sessions_before(when: int) -> None:
+    """End every session that signed in with the shared staff key before `when`.
+
+    `when` is in milliseconds. Seconds are accepted and scaled, so a cutoff written by an older
+    version of the app still revokes the right sessions.
+    """
+    global _staff_cutoff
+    _staff_cutoff = int(when) * 1000 if int(when) < 10**11 else int(when)
+
+
+def staff_cutoff() -> int:
+    """The current shared-key cutoff in milliseconds, 0 when no rotation has been recorded."""
+    return _staff_cutoff
 
 
 def _issued_ms(claims: dict) -> int:
@@ -134,8 +153,14 @@ def clear_staff_cookie(response: Response) -> None:
 
 
 def _staff_claims_ok(c: dict) -> bool:
-    """A staff token is valid if its role is staff and no later password change killed it."""
+    """A staff token is valid if its role is staff and nothing issued later has killed it.
+
+    A session with no email is the shared-key session: it dies when the key is rotated. A named
+    admin's session carries its email and is governed by that admin's own password cutoffs.
+    """
     if c.get("role") != "staff":
+        return False
+    if not c.get("email") and _staff_cutoff and _issued_ms(c) < _staff_cutoff:
         return False
     cutoff = _revoked_before.get(c.get("email", ""))
     return not (cutoff and _issued_ms(c) < cutoff)

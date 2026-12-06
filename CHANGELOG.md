@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-06 — Staff sessions end when the shared key is rotated
+
+- Rotating `STORE_STAFF_KEY` now signs out every session that was opened with the old key. The app
+  keeps a short fingerprint of the configured key in the store; when it changes, a
+  `staff_session_cutoff` is written and shared-key cookies issued before it are refused.
+- Named admin accounts and customers are untouched: their sessions are keyed to their own password
+  history, not to the shared key.
+- The cutoff is re-applied at startup and re-checked while the app runs, so it does not depend on a
+  restart. Only a 16-character SHA-256 fingerprint is stored, never the key.
+- Documented in docs/admin-access.md.
+
 ## 2026-12-06 — Admin access, cancellation dialog, clearer payment details
 
 - Admin password changes now sign out every older session, on every device, and the cutoff is
