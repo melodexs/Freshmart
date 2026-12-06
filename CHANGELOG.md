@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-06 — Checkout says what actually went wrong
+
+- Placing an order now checks that the signed-in customer still exists before anything is
+  reserved. A session whose account is gone (deleted, or the store's data restored or replaced)
+  gets "Your account is no longer available on this store. Please sign in again" and a 401,
+  instead of a generic 500 from a foreign-key refusal.
+- If the insert is still refused by `orders_user_email_fkey`, the reserved stock and any claimed
+  discount code are given back and the same clear 401 is returned.
+- The checkout re-reads what the store can actually offer (`/api/products` now reports
+  `monnifyReady`) when it opens and again just before submitting, so a page left open across a
+  settings or gateway change cannot offer a payment method the server will refuse. A 401 sends
+  the customer to sign in; a 409 re-reads availability.
+- No pricing, delivery rule, payment configuration, order data or notification behaviour changed.
+
 ## 2026-12-06 — Admin access, cancellation dialog, clearer payment details
 
 - Admin password changes now sign out every older session, on every device, and the cutoff is
