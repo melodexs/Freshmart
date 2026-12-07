@@ -1,0 +1,90 @@
+/* The customer order-cancellation dialog.
+ *
+ * It replaces HTMX's `hx-confirm`, which called the browser's own confirm(): an unstyled system
+ * popup that could not explain the refund rule and blocked the page. The markup lives in
+ * partials/modals.html and uses the same .modal-overlay conventions as the other customer
+ * dialogs, so Escape and a backdrop click close it without cancelling anything.
+ */
+
+.fm-cancel-meta {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--cream);
+}
+
+.fm-cancel-meta strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.fm-cancel-why,
+.fm-cancel-refund {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: 0 0 10px;
+}
+
+.fm-cancel-refund {
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fffaf0;
+  color: var(--green-900);
+}
+
+.fm-cancel-error {
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: #f6dcd6;
+  color: #7d2118;
+  font-size: 0.85rem;
+}
+
+.fm-cancel-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.fm-btn-danger {
+  border: 1px solid var(--danger);
+  background: var(--danger);
+  color: #fff;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fm-btn-danger:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.fm-btn-danger:disabled,
+.fm-cancel-actions .btn-ghost:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fm-btn-danger:focus-visible,
+.fm-cancel-actions .btn-ghost:focus-visible {
+  outline: 2px solid var(--green-700);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .fm-cancel-actions {
+    flex-direction: column-reverse;
+  }
+
+  .fm-cancel-actions > * {
+    width: 100%;
+  }
+}
