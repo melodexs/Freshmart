@@ -186,7 +186,14 @@ function hydrateCard(card: HTMLElement): void {
       area.append(h("div", { class: "stepper" }, dec, h("span", { text: String(entry.qty) }), inc), note);
     } else {
       const add = h("button", { class: "add-btn", type: "button", text: "Add to cart" });
-      add.onclick = () => addToCart(product, idx);
+      add.onclick = () => {
+        addToCart(product, idx);
+        // A short, purely visual acknowledgement: the card flashes and the count pops.
+        card.classList.remove("just-added");
+        void card.offsetWidth; // restart the animation when the same card is tapped again
+        card.classList.add("just-added");
+        window.setTimeout(() => card.classList.remove("just-added"), 750);
+      };
       area.append(add);
     }
   }
@@ -202,8 +209,18 @@ export function rehydrateGrid(): void {
 
 function renderCount(): void {
   const n = String(cart.size);
-  $("cartCount").textContent = n;
-  $("fabCartCount").textContent = n;
+  const badge = $("cartCount");
+  const fab = $("fabCartCount");
+  const changed = badge.textContent !== n;
+  badge.textContent = n;
+  fab.textContent = n;
+  if (changed) {
+    for (const el of [badge, fab]) {
+      el.classList.remove("pop");
+      void el.offsetWidth;
+      el.classList.add("pop");
+    }
+  }
 }
 
 let onCheckout: () => void = () => undefined;

@@ -15,7 +15,8 @@
 <div class="grid" id="productGrid">
 {% for p in products %}
   {% set pct = discount(p, 0) %}
-  <div class="card" data-product-id="{{ p.id }}" data-cat="{{ p.cat }}">
+  {% set stagger = loop.index0 if loop.index0 < 12 else 12 %}
+  <div class="card" data-product-id="{{ p.id }}" data-cat="{{ p.cat }}" style="--i:{{ stagger }}">
     {% if pct %}<span class="off-badge corner">{{ pct }}% off</span>{% endif %}
     <span class="fav-slot">{% with pid=p.id, on=(p.id in fav_ids) %}{% include "partials/fav_button.html" %}{% endwith %}</span>
     <div class="photo-wrap">

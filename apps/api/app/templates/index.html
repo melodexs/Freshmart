@@ -62,6 +62,7 @@
       </ul>
     </div>
     <div class="hero-stage" aria-hidden="true">
+      <div class="hero3d" id="hero3d"></div>
       {% for p in hero_picks %}
       <div class="float-card fc{{ loop.index }}"><img src="{{ p.photo }}" alt="" width="220" height="220" decoding="async"{% if loop.index > 1 %} loading="lazy"{% endif %}></div>
       {% endfor %}
@@ -166,4 +167,8 @@
 
 {% include "partials/modals.html" %}
 <script id="app-config" type="application/json">{{ {"deliveryFee": delivery_fee, "freeDeliveryUpTo": free_delivery_up_to, "areas": areas, "bank": bank, "monnifyReady": monnify_ready}|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="/static/js/main.js"></script>
+<script src="/static/js/hero-loader.js" defer></script>
 {% endblock %}

@@ -1,5 +1,55 @@
 # Changelog
 
+## 2026-12-10 — The 3D hero costs the shop nothing until it is wanted
+
+- The scene is no longer requested when the page is still loading: it waits for the `load` event
+  plus a short idle window, then checks the hero is on screen. On a 390 px phone the request now
+  starts about 0.4 s after `load`, so the product grid, the photos and the first tap never queue
+  behind 573 KB of WebGL.
+- The injected scene script is fetched at low priority, so the browser can schedule it around
+  product images.
+- Devices with 2 GB or less of memory now get the photo hero, like save-data and no-WebGL
+  devices. Those three cases fetch no scene at all (verified: `data-hero3d-state="off"`, zero
+  requests for `hero3d.js`).
+- Cheaper rendering with the same look: sphere/lathe detail 40 → 32 segments (20 → 18 on the low
+  tier), the shadow ring 96 → 64 segments, and the drawing buffer capped at 1.6× (1.15× on the low
+  tier) instead of 1.75×.
+- Motion is now time based rather than frame based, so the produce turns at the same speed at any
+  frame rate, and the loop keeps a frame budget (60 fps high, 40 fps low) instead of redrawing on
+  every vsync.
+- Parallax is attached only on devices with a fine pointer, so a touch drag over the hero cannot
+  move the scene.
+- One `teardown()` now serves both `dispose()` and a lost context: it stops the loop, disconnects
+  the observers, removes the listeners, frees every geometry, material and the environment
+  texture, and drops the GL context. A second `start()` on the same container is refused.
+- Tests: `tests/hero-loader.test.mjs` grows from 7 to 11 cases (low-memory device, load-event
+  gating, low fetch priority). Browser checks: desktop 1440x1000 and mobile 390x844 both animate,
+  keep the badge inside the hero, show no horizontal overflow, and keep browsing, search,
+  filtering, the cart and the checkout modal working.
+
+## 2026-12-10 — A 3D produce hero and a sharper storefront
+
+- The homepage hero now stages the produce in 3D: seven glossy items (apple, orange, lemon, tomato,
+  pear, grapes, carrot) built procedurally with Three.js, lit like a counter, with soft contact
+  shadows, a gold halo and a gentle float. It is a separate bundle loaded only on the homepage,
+  only after the browser is idle, and only when WebGL is available and save-data is off.
+- Nothing about the shop changed. The cart, checkout, orders, staff area, pricing, stock and
+  delivery rules are the same code; the scene reads no business data and makes no requests.
+- Fallbacks: no WebGL or save-data keeps the previous photo hero untouched; `prefers-reduced-motion`
+  renders one still frame and turns off the card animations; if the scene bundle fails to load the
+  photos stay. The scene pauses when the hero scrolls away or the tab is hidden.
+- Product cards gain a staggered entrance, a depth-on-hover lift, larger serif names and prices,
+  pill buttons, and an instant acknowledgement when something goes in the basket (card flash plus
+  a popping cart count). Category cards get per-category artwork glows and a visible focus ring.
+  All of it is CSS transforms and transitions scoped to the catalogue, so the product page is
+  untouched.
+- Built with the existing pipeline: `esbuild src/hero3d.ts` into `static/js/hero3d.js`, bundled
+  locally with no CDN, and the Content Security Policy is unchanged.
+- Tests: `apps/web/tests/hero-loader.test.mjs` pins the loader decision (no WebGL, save-data,
+  reduced motion, no hero, one request only). Verified in a real browser through the DevTools
+  protocol: catalogue loads, category filter, search, add to cart, quantity change, checkout modal
+  for a signed-in customer, reduced-motion still frame, and the photo fallback.
+
 ## 2026-12-06 — Customers confirm a cancellation in a Freshmart dialog
 
 - The customer's Cancel order button no longer uses HTMX's `hx-confirm`, which called the
