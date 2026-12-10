@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-10 — Real 3D products across the storefront
+
+- Twelve catalogue products now have real, interactive `.glb` models: a rice sack, a beans sack, a
+  milk sachet, a water bottle, a yoghurt tub, tomatoes, onions, a dish soap bottle, a toilet roll, a
+  detergent sachet, a bread loaf and a body spray, across six categories. Everything else keeps its
+  photograph, and a product without a model never shows one.
+- Every model is original geometry authored in `apps/web/scripts/build-product-models.mjs`, so there
+  is no third-party asset and no licence to attribute, and no brand artwork or invented brand name is
+  used. `apps/web/static/models/catalogue.json` maps product id to model, with the product name and
+  category stored beside it so a wrong association fails the tests.
+- A customer can turn a product through a full circle, tilt it, pinch or scroll to zoom, reset the
+  view, and add it to the cart from the same panel; the viewer shows the product's real name, price
+  and availability and reuses the existing cart. Cards get a 3D badge, and the homepage shows a shelf
+  of four products, one per category, in one canvas.
+- Three.js stays out of the first paint: 54,766 B of JavaScript before the load event, the engine
+  requested afterwards, models one at a time on demand, at most two WebGL contexts, no frame loop
+  once a viewer closes, and photographs for Save-Data, 2G, no-WebGL and reduced-motion visitors.
+- Tests: `apps/web/tests/product3d.test.mjs` (17) covers the interaction maths, the device policy,
+  the manifest against the API catalogue, and the glTF header and size of every shipped model.
+
 ## 2026-12-06 — Customers confirm a cancellation in a Freshmart dialog
 
 - The customer's Cancel order button no longer uses HTMX's `hx-confirm`, which called the

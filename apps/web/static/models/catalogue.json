@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "generatedBy": "apps/web/scripts/build-product-models.mjs",
+  "models": [
+    {
+      "product": "p1",
+      "productName": "Local Rice",
+      "category": "Foodstuff",
+      "src": "/static/models/rice-sack.glb",
+      "bytes": 63272,
+      "accent": "#eef3e9",
+      "spin": 0.16,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p4",
+      "productName": "Beans (Oloyin)",
+      "category": "Foodstuff",
+      "src": "/static/models/beans-sack.glb",
+      "bytes": 85040,
+      "accent": "#f3ece2",
+      "spin": 0.16,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p11",
+      "productName": "Peak Milk",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/milk-sachet.glb",
+      "bytes": 84624,
+      "accent": "#e8f0f9",
+      "spin": 0.2,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p12",
+      "productName": "Bottled Water",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/water-bottle.glb",
+      "bytes": 35460,
+      "accent": "#e6f3fb",
+      "spin": 0.2,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p14",
+      "productName": "Fresh Yoghurt",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/yoghurt-tub.glb",
+      "bytes": 35236,
+      "accent": "#f8eef0",
+      "spin": 0.2,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p15",
+      "productName": "Fresh Tomatoes",
+      "category": "Fresh Produce",
+      "src": "/static/models/tomatoes.glb",
+      "bytes": 66584,
+      "accent": "#fbeeea",
+      "spin": 0.14,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p16",
+      "productName": "Onions",
+      "category": "Fresh Produce",
+      "src": "/static/models/onions.glb",
+      "bytes": 31044,
+      "accent": "#f7f0e7",
+      "spin": 0.14,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p19",
+      "productName": "Dish Soap",
+      "category": "Household",
+      "src": "/static/models/dish-soap.glb",
+      "bytes": 27208,
+      "accent": "#eaf5f0",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p20",
+      "productName": "Toilet Rolls",
+      "category": "Household",
+      "src": "/static/models/toilet-roll.glb",
+      "bytes": 31128,
+      "accent": "#f7f6f2",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p21",
+      "productName": "Detergent Powder",
+      "category": "Household",
+      "src": "/static/models/detergent-sachet.glb",
+      "bytes": 86616,
+      "accent": "#edf1f7",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p23",
+      "productName": "Bread",
+      "category": "Bakery",
+      "src": "/static/models/bread-loaf.glb",
+      "bytes": 76300,
+      "accent": "#faf1e4",
+      "spin": 0.14,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p28",
+      "productName": "Perfumes",
+      "category": "Beauty & Personal Care",
+      "src": "/static/models/body-spray.glb",
+      "bytes": 26000,
+      "accent": "#f1edf8",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    }
+  ]
+}
