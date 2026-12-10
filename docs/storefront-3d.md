@@ -54,3 +54,20 @@ There is no CDN, no inline script and no network call from the scene.
 `static/js/hero3d.js` is about 573 kB minified, 148 kB gzipped, and is requested only on the
 homepage and only when the loader decides the device can afford it. It never blocks the product
 grid, the cart or checkout, which are all server-rendered or in `main.js`.
+
+## Cost control
+
+The hero is decoration, so it is the last thing to run and the first thing to stop.
+
+| Rule | What it does |
+| --- | --- |
+| After `load` | The loader waits for the page `load` event, then a ~350 ms idle window, then the hero's on-screen check. Nothing heavy is fetched while the shop is still coming up. |
+| Low priority | The injected `hero3d.js` script carries `fetchPriority="low"`, so product images and the grid are scheduled first. |
+| Skip when it cannot work | No WebGL, save-data, or `deviceMemory <= 2` all decide `"off"`: the photo cards stay, and `hero3d.js` is never requested. |
+| Reduced motion | Decides `"static"`: one frame, no loop. |
+| Frame budget | 60 fps on the high tier, 40 fps on the low tier; the loop also parks when the hero leaves the viewport (`IntersectionObserver`) or the tab is hidden (`visibilitychange`). |
+| Cheap geometry | 32 segments (18 low), a 64-segment shadow ring, and a drawing buffer capped at 1.6x (1.15x low). |
+| Clean exit | `teardown()` frees geometries, materials and the environment texture, disconnects both observers, removes both listeners, and drops the GL context. |
+
+The scene bundle is 573 KB minified and about 148 KB gzipped. Production already serves static
+files with Brotli, so the transfer is nearer 120 KB, and it is off the critical path entirely.

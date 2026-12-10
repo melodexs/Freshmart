@@ -26,13 +26,23 @@ function makeElement(id) {
     setAttribute(name, value) {
       this.attributes[name] = String(value);
     },
+    fetchPriority: "",
     getBoundingClientRect() {
       return { top: 100, bottom: 580, left: 0, right: 528, width: 528, height: 480 };
     },
   };
 }
 
-function load({ webgl = true, container = true, reduced = false, saveData = false } = {}) {
+function load({
+  webgl = true,
+  container = true,
+  reduced = false,
+  saveData = false,
+  memory = 8,
+  readyState = "interactive",
+} = {}) {
+  const listeners = {};
+  const timers = [];
   const containerEl = container ? makeElement("hero3d") : null;
   const appended = [];
   const head = {
@@ -42,7 +52,7 @@ function load({ webgl = true, container = true, reduced = false, saveData = fals
     },
   };
   const doc = {
-    readyState: "interactive",
+    readyState,
     head,
     getElementById: (id) => (id === "hero3d" ? containerEl : null),
     querySelector: () => null,
@@ -58,10 +68,22 @@ function load({ webgl = true, container = true, reduced = false, saveData = fals
     document: doc,
     innerWidth: 1280,
     innerHeight: 900,
-    navigator: { connection: { saveData }, hardwareConcurrency: 8, deviceMemory: 8 },
+    navigator: { connection: { saveData }, hardwareConcurrency: 8, deviceMemory: memory },
     matchMedia: (q) => ({ matches: q.includes("reduce") ? reduced : false, addEventListener: () => undefined }),
     requestIdleCallback: (fn) => fn(),
-    setTimeout: (fn) => fn(),
+    setTimeout: (fn) => {
+      timers.push(fn);
+      return timers.length;
+    },
+    flush() {
+      while (timers.length) timers.shift()();
+    },
+    addEventListener(name, fn) {
+      (listeners[name] = listeners[name] || []).push(fn);
+    },
+    fire(name) {
+      for (const fn of listeners[name] || []) fn();
+    },
     IntersectionObserver: class {
       observe() {}
       disconnect() {}
@@ -107,13 +129,47 @@ test("without WebGL the container is marked off and no scene is requested", () =
 });
 
 test("with WebGL the scene bundle is requested once and only once", () => {
-  const { loader, containerEl, appended } = load();
+  const { loader, containerEl, appended, win } = load();
   loader.init();
+  win.flush();
   assert.equal(containerEl.getAttribute("data-hero3d-state"), "animate");
   assert.equal(appended.length, 1);
   assert.match(appended[0].src, /\/static\/js\/hero3d\.js$/);
   assert.equal(appended[0].async, true);
   // A second call (a page fragment re-run) must not add a second copy of the scene.
   loader.init();
+  win.flush();
   assert.equal(appended.length, 1);
+});
+
+test("a 2GB device keeps the photo hero: no scene for hardware that cannot carry it", () => {
+  const { loader } = load({ memory: 2 });
+  assert.equal(
+    loader.decide({ webgl: true, reducedMotion: false, saveData: false, lowMemory: true, width: 1280 }),
+    "off"
+  );
+});
+
+test("a 2GB device is never asked for the scene bundle", () => {
+  const { loader, containerEl, appended } = load({ memory: 2 });
+  loader.init();
+  assert.equal(containerEl.getAttribute("data-hero3d-state"), "off");
+  assert.equal(appended.length, 0);
+});
+
+test("the scene waits for the load event, so it cannot compete with the shop", () => {
+  const { loader, appended, win } = load({ readyState: "loading" });
+  loader.init();
+  assert.equal(appended.length, 0, "nothing is fetched while the page is still loading");
+  win.fire("load");
+  win.flush();
+  assert.equal(appended.length, 1, "the scene is requested once the page has loaded");
+});
+
+test("the scene is fetched at low priority", () => {
+  const { loader, appended, win } = load();
+  loader.init();
+  win.flush();
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].fetchPriority, "low");
 });

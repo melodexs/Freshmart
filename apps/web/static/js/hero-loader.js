@@ -16,6 +16,8 @@
   function decide(input) {
     if (!input || !input.webgl) return "off";
     if (input.saveData) return "off";
+    // 2GB or less: the still hero is the kinder answer, and nothing is lost.
+    if (input.lowMemory) return "off";
     // A narrow phone still gets the scene, but the scene itself drops quality there.
     if (input.reducedMotion) return "static";
     return "animate";
@@ -68,6 +70,8 @@
     var script = doc.createElement("script");
     script.src = SCRIPT;
     script.async = true;
+    // Let the browser schedule the scene around product photos and the grid.
+    if ("fetchPriority" in script) script.fetchPriority = "low";
     script.setAttribute("data-hero3d", "1");
     script.onload = function () {
       container.classList.remove("hero3d-pending");
@@ -96,6 +100,7 @@
       webgl: webglAvailable(doc),
       reducedMotion: prefersReducedMotion(win),
       saveData: saveDataOn(win),
+      lowMemory: ((win.navigator || {}).deviceMemory || 8) <= 2,
       width: win.innerWidth || 1024,
     });
     if (decision === "off") {
@@ -136,8 +141,26 @@
       }, 2500);
     };
 
-    if (win.requestIdleCallback) win.requestIdleCallback(whenVisible, { timeout: 900 });
-    else win.setTimeout(whenVisible, 200);
+    // Start only once the page has finished loading, so the scene never competes with the
+    // catalogue, the product photos or the customer's first tap. A timer covers a load event
+    // that never arrives (a stuck image, an old browser).
+    var armed = false;
+    var arm = function () {
+      if (armed) return;
+      armed = true;
+      if (win.requestIdleCallback) win.requestIdleCallback(whenVisible, { timeout: 900 });
+      else win.setTimeout(whenVisible, 200);
+    };
+    var later = function (fn, ms) {
+      return win.setTimeout ? win.setTimeout(fn, ms) : fn();
+    };
+    if (doc.readyState === "complete" || !win.addEventListener) later(arm, 350);
+    else {
+      win.addEventListener("load", function () {
+        later(arm, 350);
+      });
+      later(arm, 2500);
+    }
 
     // Honour a change of the system motion setting without a reload.
     if (win.matchMedia) {

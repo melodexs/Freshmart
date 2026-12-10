@@ -26,6 +26,7 @@ interface StartOptions {
 interface Produce {
   group: THREE.Group;
   baseY: number;
+  baseRotY: number;
   spin: number;
   bob: number;
   phase: number;
@@ -197,6 +198,8 @@ export function start(options: StartOptions): void {
   const { container } = options;
   const mode: HeroMode = options.mode ?? "animate";
   const quality: HeroQuality = options.quality ?? "high";
+  if (container.dataset.hero3dInit === "1") return;
+  container.dataset.hero3dInit = "1";
   const low = quality === "low";
 
   const canvas = document.createElement("canvas");
@@ -216,7 +219,7 @@ export function start(options: StartOptions): void {
     return;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, low ? 1.2 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, low ? 1.15 : 1.6));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.98;
@@ -261,13 +264,13 @@ export function start(options: StartOptions): void {
   scene.add(ground);
 
   const halo = new THREE.Mesh(
-    new THREE.TorusGeometry(1.78, 0.011, 8, 96),
+    new THREE.TorusGeometry(1.78, 0.011, 6, 64),
     new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.22 })
   );
   halo.position.set(0, 0.1, -1.1);
   scene.add(halo);
 
-  const seg = low ? 20 : 40;
+  const seg = low ? 18 : 32;
   const stage = new THREE.Group();
   scene.add(stage);
 
@@ -313,6 +316,7 @@ export function start(options: StartOptions): void {
     produce.push({
       group,
       baseY: y,
+      baseRotY: group.rotation.y,
       spin: 0.16 + (i % 3) * 0.07,
       bob: 0.05 + (i % 4) * 0.014,
       phase: i * 1.7,
@@ -354,21 +358,28 @@ export function start(options: StartOptions): void {
     halo.rotation.z = elapsed * 0.06;
     produce.forEach((item) => {
       item.group.position.y = item.baseY + Math.sin(elapsed * 0.9 + item.phase) * item.bob;
-      item.group.rotation.y += 0.0008 * item.spin * 60;
+      // Time based, so the produce turns at the same speed whatever the frame rate is.
+      item.group.rotation.y = item.baseRotY + elapsed * 0.42 * item.spin;
       item.group.rotation.z = Math.sin(elapsed * 0.5 + item.phase) * 0.05;
     });
     renderer.render(scene, camera);
   };
 
+  // A frame budget: the hero is decoration, so it never needs to redraw more often than this.
+  const frameMs = low ? 1000 / 40 : 1000 / 60;
+  let lastFrame = 0;
   const loop = (): void => {
     raf = 0;
     if (!running) return;
+    raf = requestAnimationFrame(loop);
+    const now = performance.now();
+    if (now - lastFrame < frameMs - 1.5) return;
+    lastFrame = now;
     const dt = Math.min(clock.getDelta(), 0.05);
     elapsed += dt;
     smooth.x += (pointer.x - smooth.x) * Math.min(1, dt * 3.2);
     smooth.y += (pointer.y - smooth.y) * Math.min(1, dt * 3.2);
     paint();
-    raf = requestAnimationFrame(loop);
   };
 
   const run = (): void => {
@@ -391,7 +402,9 @@ export function start(options: StartOptions): void {
   resize();
   stage.scale.setScalar(0.001);
   const started = performance.now();
+  let disposed = false;
   const intro = (): void => {
+    if (disposed) return;
     const t = Math.min(1, (performance.now() - started) / 900);
     const eased = 1 - (1 - t) ** 3;
     stage.scale.setScalar(0.72 + eased * 0.28);
@@ -402,9 +415,10 @@ export function start(options: StartOptions): void {
 
   container.classList.add("hero3d-on");
   stageEl?.classList.add("hero3d-on");
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   if (animate) {
     requestAnimationFrame(intro);
-    window.addEventListener("pointermove", onPointer, { passive: true });
+    if (finePointer) window.addEventListener("pointermove", onPointer, { passive: true });
   } else {
     stage.scale.setScalar(1);
     paint();
@@ -432,16 +446,45 @@ export function start(options: StartOptions): void {
   });
   resizer.observe(container);
 
-  const onLost = (event: Event): void => {
-    event.preventDefault();
+  const freeScene = (): void => {
+    scene.traverse((node) => {
+      if (node instanceof THREE.Mesh) {
+        node.geometry.dispose();
+        for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+          material.dispose();
+        }
+      }
+    });
+    scene.clear();
+    envScene.traverse((node) => {
+      if (node instanceof THREE.Mesh) node.geometry.dispose();
+    });
+    envTexture.dispose();
+    pmrem.dispose();
+  };
+
+  let torn = false;
+  const teardown = (lostContext: boolean): void => {
+    if (torn) return;
+    torn = true;
+    disposed = true;
     stop();
     observer.disconnect();
     resizer.disconnect();
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("pointermove", onPointer);
+    freeScene();
+    if (!lostContext) renderer.forceContextLoss();
+    renderer.dispose();
     container.replaceChildren();
     container.classList.remove("hero3d-on");
+    container.removeAttribute("data-hero3d-init");
     stageEl?.classList.remove("hero3d-on");
+  };
+
+  const onLost = (event: Event): void => {
+    event.preventDefault();
+    teardown(true);
   };
   canvas.addEventListener("webglcontextlost", onLost);
 
@@ -460,17 +503,7 @@ export function start(options: StartOptions): void {
       }
     },
     dispose(): void {
-      stop();
-      observer.disconnect();
-      resizer.disconnect();
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pointermove", onPointer);
-      envTexture.dispose();
-      pmrem.dispose();
-      renderer.dispose();
-      container.replaceChildren();
-      container.classList.remove("hero3d-on");
-      stageEl?.classList.remove("hero3d-on");
+      teardown(false);
     },
   });
 }

@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-10 — The 3D hero costs the shop nothing until it is wanted
+
+- The scene is no longer requested when the page is still loading: it waits for the `load` event
+  plus a short idle window, then checks the hero is on screen. On a 390 px phone the request now
+  starts about 0.4 s after `load`, so the product grid, the photos and the first tap never queue
+  behind 573 KB of WebGL.
+- The injected scene script is fetched at low priority, so the browser can schedule it around
+  product images.
+- Devices with 2 GB or less of memory now get the photo hero, like save-data and no-WebGL
+  devices. Those three cases fetch no scene at all (verified: `data-hero3d-state="off"`, zero
+  requests for `hero3d.js`).
+- Cheaper rendering with the same look: sphere/lathe detail 40 → 32 segments (20 → 18 on the low
+  tier), the shadow ring 96 → 64 segments, and the drawing buffer capped at 1.6× (1.15× on the low
+  tier) instead of 1.75×.
+- Motion is now time based rather than frame based, so the produce turns at the same speed at any
+  frame rate, and the loop keeps a frame budget (60 fps high, 40 fps low) instead of redrawing on
+  every vsync.
+- Parallax is attached only on devices with a fine pointer, so a touch drag over the hero cannot
+  move the scene.
+- One `teardown()` now serves both `dispose()` and a lost context: it stops the loop, disconnects
+  the observers, removes the listeners, frees every geometry, material and the environment
+  texture, and drops the GL context. A second `start()` on the same container is refused.
+- Tests: `tests/hero-loader.test.mjs` grows from 7 to 11 cases (low-memory device, load-event
+  gating, low fetch priority). Browser checks: desktop 1440x1000 and mobile 390x844 both animate,
+  keep the badge inside the hero, show no horizontal overflow, and keep browsing, search,
+  filtering, the cart and the checkout modal working.
+
 ## 2026-12-10 — A 3D produce hero and a sharper storefront
 
 - The homepage hero now stages the produce in 3D: seven glossy items (apple, orange, lemon, tomato,
