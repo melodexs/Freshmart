@@ -40,6 +40,50 @@
   top: 42px;
 }
 
+/* ---------- the real model on the product card ---------- */
+
+/* One renderer draws every card into this overlay, each card in its own viewport and scissor
+   rectangle. It never takes a pointer event: the card reads the drag itself, so a tap still opens
+   the product and the Add to cart button stays above it (z-index 3). */
+.v3d-cards-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* While a card shows its model, the photograph underneath steps aside; if the model ever fails,
+   the class comes off and the picture is back. */
+.card.is-3d .thumb > * {
+  opacity: 0;
+}
+
+.card.is-3d .thumb {
+  touch-action: pan-y; /* a sideways drag turns the model, a vertical one still scrolls the page */
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The photograph behind the model must not start the browser's own image drag: that would swallow
+   the pointer moves half way through a turn. */
+.card.is-3d .thumb img,
+.card.is-3d .thumb svg {
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.card.is-3d.is-turning .thumb {
+  cursor: grabbing;
+}
+
+.card.is-3d .thumb-link {
+  cursor: inherit;
+}
+
 /* ---------- "View in 3D" on the product page ---------- */
 
 .v3d-open {

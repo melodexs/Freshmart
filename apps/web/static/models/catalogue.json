@@ -14,6 +14,28 @@
       "source": "apps/web/scripts/build-product-models.mjs"
     },
     {
+      "product": "p2",
+      "productName": "Semovita",
+      "category": "Foodstuff",
+      "src": "/static/models/semovita-bag.glb",
+      "bytes": 73020,
+      "accent": "#f8f3e4",
+      "spin": 0.16,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p3",
+      "productName": "Garri (Ijebu)",
+      "category": "Foodstuff",
+      "src": "/static/models/garri-bag.glb",
+      "bytes": 63944,
+      "accent": "#f7f1de",
+      "spin": 0.16,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
       "product": "p4",
       "productName": "Beans (Oloyin)",
       "category": "Foodstuff",
@@ -25,6 +47,73 @@
       "source": "apps/web/scripts/build-product-models.mjs"
     },
     {
+      "product": "p5",
+      "productName": "Palm Oil",
+      "category": "Foodstuff",
+      "src": "/static/models/palm-oil-bottle.glb",
+      "bytes": 27760,
+      "accent": "#f8ece6",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p6",
+      "productName": "Groundnut Oil",
+      "category": "Foodstuff",
+      "src": "/static/models/groundnut-oil-bottle.glb",
+      "bytes": 28484,
+      "accent": "#fbf5e4",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p7",
+      "productName": "Indomie Noodles",
+      "category": "Snacks",
+      "src": "/static/models/noodle-pack.glb",
+      "bytes": 100420,
+      "accent": "#fbf1e6",
+      "spin": 0.2,
+      "neutral": true,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p8",
+      "productName": "Plantain Chips",
+      "category": "Snacks",
+      "src": "/static/models/plantain-chips.glb",
+      "bytes": 106904,
+      "accent": "#f8f4e0",
+      "spin": 0.2,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p9",
+      "productName": "Chin Chin",
+      "category": "Snacks",
+      "src": "/static/models/chin-chin-tub.glb",
+      "bytes": 34040,
+      "accent": "#faf1e2",
+      "spin": 0.2,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p10",
+      "productName": "Meat Pie",
+      "category": "Snacks",
+      "src": "/static/models/meat-pie.glb",
+      "bytes": 53004,
+      "accent": "#fbf0e0",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
       "product": "p11",
       "productName": "Peak Milk",
       "category": "Drinks & Dairy",
@@ -32,6 +121,7 @@
       "bytes": 84624,
       "accent": "#e8f0f9",
       "spin": 0.2,
+      "neutral": true,
       "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
       "source": "apps/web/scripts/build-product-models.mjs"
     },
@@ -43,6 +133,18 @@
       "bytes": 35460,
       "accent": "#e6f3fb",
       "spin": 0.2,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p13",
+      "productName": "Coca-Cola",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/cola-bottle.glb",
+      "bytes": 27084,
+      "accent": "#f7ece8",
+      "spin": 0.2,
+      "neutral": true,
       "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
       "source": "apps/web/scripts/build-product-models.mjs"
     },
@@ -75,6 +177,28 @@
       "src": "/static/models/onions.glb",
       "bytes": 31044,
       "accent": "#f7f0e7",
+      "spin": 0.14,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p17",
+      "productName": "Yam Tubers",
+      "category": "Fresh Produce",
+      "src": "/static/models/yam-tubers.glb",
+      "bytes": 51720,
+      "accent": "#f8f2e8",
+      "spin": 0.14,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p18",
+      "productName": "Fresh Pepper Mix",
+      "category": "Fresh Produce",
+      "src": "/static/models/pepper-mix.glb",
+      "bytes": 37756,
+      "accent": "#fbeee9",
       "spin": 0.14,
       "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
       "source": "apps/web/scripts/build-product-models.mjs"
@@ -113,6 +237,17 @@
       "source": "apps/web/scripts/build-product-models.mjs"
     },
     {
+      "product": "p22",
+      "productName": "Insecticide Spray",
+      "category": "Household",
+      "src": "/static/models/insect-spray.glb",
+      "bytes": 27368,
+      "accent": "#eef4f0",
+      "spin": 0.18,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
       "product": "p23",
       "productName": "Bread",
       "category": "Bakery",
@@ -120,6 +255,53 @@
       "bytes": 76300,
       "accent": "#faf1e4",
       "spin": 0.14,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p24",
+      "productName": "Climax Energy Drink",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/energy-can.glb",
+      "bytes": 29072,
+      "accent": "#f4f1e8",
+      "spin": 0.2,
+      "neutral": true,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p25",
+      "productName": "Pepsi",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/cola-pet-bottle.glb",
+      "bytes": 38760,
+      "accent": "#eef2f8",
+      "spin": 0.2,
+      "neutral": true,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p26",
+      "productName": "Malt",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/malt-bottle.glb",
+      "bytes": 27880,
+      "accent": "#f7efe4",
+      "spin": 0.2,
+      "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
+      "source": "apps/web/scripts/build-product-models.mjs"
+    },
+    {
+      "product": "p27",
+      "productName": "Dudu (Milky Drink)",
+      "category": "Drinks & Dairy",
+      "src": "/static/models/milk-carton.glb",
+      "bytes": 11744,
+      "accent": "#eef3fa",
+      "spin": 0.2,
+      "neutral": true,
       "licence": "Original geometry authored for this project (CC0-1.0). No third-party assets, no brand artwork.",
       "source": "apps/web/scripts/build-product-models.mjs"
     },

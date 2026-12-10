@@ -10,7 +10,7 @@
 
   var manifestUrl = "/static/models/catalogue.json";
   var engineUrl = "/static/js/product3d.js";
-  var state = { manifest: null, engine: null, loading: null, shelf: null, shelfObserver: null };
+  var state = { manifest: null, engine: null, loading: null, shelf: null, shelfObserver: null, cards: null };
 
   function win() {
     return window;
@@ -111,6 +111,7 @@
           src: entry.src,
           accent: entry.accent,
           spin: entry.spin,
+          neutral: Boolean(entry.neutral),
           price: details.price,
           stock: details.stock,
           photo: details.photo,
@@ -248,6 +249,76 @@
     }
   }
 
+  /** The products in the current grid that have a real model, in catalogue order. */
+  function cardItems(grid) {
+    var items = [];
+    (state.manifest.models || []).forEach(function (entry) {
+      if (!grid.querySelector('.card[data-product-id="' + entry.product + '"]')) return;
+      items.push({
+        product: entry.product,
+        name: entry.productName,
+        src: entry.src,
+        accent: entry.accent,
+        neutral: Boolean(entry.neutral),
+      });
+    });
+    return items;
+  }
+
+  /** Put the real models on the catalogue cards themselves, not only behind a button. */
+  function mountCards() {
+    var doc = win().document;
+    var grid = doc.getElementById("productGrid");
+    if (!grid || grid.classList.contains("pdp-grid")) return;
+    if (state.cards && state.cards.grid === grid) return;
+    dropCards();
+    var items = cardItems(grid);
+    if (!items.length) return;
+
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      loadEngine()
+        .then(function (engine) {
+          if (!engine.mountCatalogueCards) return;
+          if (!grid.isConnected) return;
+          var handle = engine.mountCatalogueCards(grid, items);
+          if (!handle) return;
+          state.cards = { grid: grid, handle: handle };
+          grid.classList.add("has-3d");
+        })
+        .catch(function () {
+          /* the photographs stay */
+        });
+    }
+
+    var observer = null;
+    if ("IntersectionObserver" in win()) {
+      observer = new (win().IntersectionObserver)(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            observer.disconnect();
+            start();
+          });
+        },
+        { rootMargin: "300px" }
+      );
+      observer.observe(grid);
+    } else {
+      start();
+    }
+    state.cards = { grid: grid, handle: null, observer: observer };
+  }
+
+  function dropCards() {
+    if (!state.cards) return;
+    if (state.cards.observer) state.cards.observer.disconnect();
+    if (state.cards.handle) state.cards.handle.dispose();
+    state.cards = null;
+  }
+
   function decorate() {
     var manifest = state.manifest;
     if (!manifest) return;
@@ -258,13 +329,14 @@
       if (card.classList.contains("pdp-card")) markProductPage(card, entry);
       else markCard(card, entry);
     });
+    mountCards();
     if (doc.querySelector(".hero")) buildShelf(manifest);
   }
 
   function arm() {
     if (!offered()) return;
     win()
-      .fetch(manifestUrl, { credentials: "same-origin" })
+      .fetch(manifestUrl, { credentials: "same-origin", cache: "no-cache" })
       .then(function (response) {
         return response.ok ? response.json() : null;
       })
@@ -275,6 +347,8 @@
         // The catalogue is re-rendered by HTMX, so re-mark the cards after every swap.
         var doc = win().document;
         doc.body.addEventListener("htmx:afterSwap", function () {
+          // The grid is new DOM, so the old card layer goes with it.
+          dropCards();
           decorate();
         });
       })
@@ -300,6 +374,14 @@
     /** Exposed for tests and debugging: the manifest currently in use. */
     manifest: function () {
       return state.manifest;
+    },
+    /** Exposed for tests and evidence: turn a card's model the way a drag would. */
+    turnCard: function (productId, yawDelta, pitchDelta) {
+      if (!state.cards || !state.cards.handle) return false;
+      return state.cards.handle.turn(productId, yawDelta, pitchDelta || 0);
+    },
+    cards: function () {
+      return state.cards && state.cards.handle ? state.cards.handle : null;
     },
     openFor: function (productId) {
       var doc2 = win().document;

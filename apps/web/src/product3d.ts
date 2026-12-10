@@ -21,6 +21,7 @@ import {
   zoomFromPinch,
   zoomFromWheel,
 } from "./product3d-math";
+import { cardBudget, cardFrame } from "./product3d-policy";
 
 export interface Product3DItem {
   product: string;
@@ -32,6 +33,8 @@ export interface Product3DItem {
   price?: string;
   stock?: string;
   photo?: string;
+  /** The model is a generic pack of this product type, not the manufacturer's own packaging. */
+  neutral?: boolean;
 }
 
 export interface Product3DOptions extends Product3DItem {
@@ -440,6 +443,12 @@ export function openProductViewer(item: Product3DOptions): void {
   const dialog = ui.root.querySelector<HTMLElement>(".v3d-dialog");
 
   if (name) name.textContent = item.name;
+  const hint = ui.root.querySelector<HTMLElement>(".v3d-hint");
+  if (hint) {
+    hint.textContent = item.neutral
+      ? "Generic model of the pack · drag to turn · the photograph shows the actual product"
+      : "Drag to turn · pinch or scroll to zoom";
+  }
   if (price) price.textContent = item.price ?? "";
   if (stock) stock.textContent = item.stock ?? "In stock";
   if (addBtn) {
@@ -622,6 +631,444 @@ export function mountShelf(container: HTMLElement, items: Product3DItem[]): Shel
       detach();
       stage.dispose();
       canvas.remove();
+    },
+  };
+}
+
+// ---------- the catalogue: the real model on the product card itself ----------
+//
+// Twenty-eight cards must never mean twenty-eight WebGL contexts. One renderer draws every card into
+// one fixed overlay canvas, giving each card its own viewport and scissor rectangle, so the models sit
+// exactly where the photographs were. The overlay takes no pointer events: a drag on a card is read
+// from the card itself, so a tap still opens the product and the Add to cart button is never in the
+// way. Frames are drawn on demand (a drag, a scroll, a resize, a model arriving), never in a loop, so
+// an idle catalogue costs nothing.
+
+export interface CatalogueHandle {
+  dispose(): void;
+  /** Cards that currently hold a live model. */
+  activeCount(): number;
+  /** Whether a frame is scheduled. */
+  isBusy(): boolean;
+  /** Turn a card by hand, as a drag would. Used by tests and by the evidence run. */
+  turn(productId: string, yawDelta: number, pitchDelta?: number): boolean;
+  /** The live angle of a card's model, for tests and debugging. */
+  state(productId: string): { yaw: number; pitch: number; zoom: number; ready: boolean } | null;
+}
+
+interface CardStage {
+  card: HTMLElement;
+  media: HTMLElement;
+  link: HTMLAnchorElement | null;
+  item: Product3DItem;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  pivot: THREE.Group;
+  state: { yaw: number; pitch: number; zoom: number };
+  radius: number;
+  ready: boolean;
+  visible: boolean;
+  model: THREE.Group | null;
+}
+
+const CARD_LIMIT = 12; // the ceiling; cardBudget() decides the real number
+const CARD_PIXEL_RATIO = 1.5;
+const CARD_DRAG_THRESHOLD = 6;
+
+/** The shared rig every card scene needs: enough shading for white packaging to read as solid. */
+function addCardLights(scene: THREE.Scene, accent: string): void {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc4ad, 1.15));
+  const key = new THREE.DirectionalLight(0xfff4e2, 2.5);
+  key.position.set(2.2, 3.4, 3);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xdce9ff, 0.8);
+  fill.position.set(-2.8, 1.2, -2.2);
+  scene.add(fill);
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(0.78, 24),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(accent || "#000000"), transparent: true, opacity: 0.18 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.6;
+  scene.add(floor);
+}
+
+function createCardStage(card: HTMLElement, item: Product3DItem): CardStage {
+  const media = (card.querySelector(".thumb") as HTMLElement) ?? card;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 40);
+  const pivot = new THREE.Group();
+  scene.add(pivot);
+  addCardLights(scene, item.accent ?? "#000000");
+  return {
+    card,
+    media,
+    link: card.querySelector(".thumb-link"),
+    item,
+    scene,
+    camera,
+    pivot,
+    state: { yaw: -0.45, pitch: 0.14, zoom: 1 },
+    radius: 0.6,
+    ready: false,
+    visible: false,
+    model: null,
+  };
+}
+
+function paintCard(stage: CardStage, renderer: THREE.WebGLRenderer, band: { top: number; bottom: number }): void {
+  const raw = stage.media.getBoundingClientRect();
+  const frame = cardFrame(
+    { left: raw.left, top: raw.top, right: raw.right, bottom: raw.bottom },
+    band,
+    { width: window.innerWidth, height: window.innerHeight }
+  );
+  if (!frame) return;
+  const { x, y, width, height } = frame;
+  renderer.setViewport(x, y, width, height);
+  renderer.setScissor(x, y, width, height);
+  stage.camera.aspect = width / height;
+  stage.camera.updateProjectionMatrix();
+  const distance = fitDistance(stage.radius, stage.camera.fov) / stage.state.zoom;
+  const framed = stage.camera.aspect < 1 ? distance / stage.camera.aspect : distance;
+  const cp = Math.cos(stage.state.pitch);
+  stage.camera.position.set(
+    Math.sin(stage.state.yaw) * cp * framed,
+    Math.sin(stage.state.pitch) * framed,
+    Math.cos(stage.state.yaw) * cp * framed
+  );
+  stage.camera.lookAt(0, 0, 0);
+  renderer.render(stage.scene, stage.camera);
+}
+
+export function mountCatalogueCards(grid: HTMLElement, items: Product3DItem[]): CatalogueHandle | null {
+  if (!webglAvailable() || items.length === 0) return null;
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
+  const budget = Math.min(
+    CARD_LIMIT,
+    cardBudget({
+      webgl: true,
+      saveData: Boolean(nav.connection?.saveData),
+      slowNetwork: /^(slow-2g|2g)$/.test(nav.connection?.effectiveType ?? ""),
+      memoryGb: nav.deviceMemory,
+      cores: nav.hardwareConcurrency,
+      touchFirst: typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches,
+    })
+  );
+  if (budget === 0) return null;
+  const byProduct = new Map(items.map((item) => [item.product, item]));
+  const cards = [...grid.querySelectorAll<HTMLElement>(".card[data-product-id]")].filter(
+    (card) => !card.classList.contains("pdp-card") && byProduct.has(card.getAttribute("data-product-id") ?? "")
+  );
+  if (cards.length === 0) return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.className = "v3d-cards-canvas";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.append(canvas);
+
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "low-power" });
+  } catch {
+    canvas.remove();
+    return null;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CARD_PIXEL_RATIO));
+  renderer.setClearColor(0x000000, 0);
+  renderer.setScissorTest(true);
+
+  const stages = new Map<string, CardStage>();
+  const order: string[] = [];
+  let frame: number | null = null;
+  let disposed = false;
+
+  const size = (): void => {
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
+    renderer.setSize(width, height, false);
+  };
+  size();
+
+  /** The header and the cart drawer float above the page, so a model never paints over them. */
+  const visibleBand = (): { top: number; bottom: number } => {
+    const header = document.querySelector<HTMLElement>(".site-header, header");
+    const top = header && getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().bottom : 0;
+    return { top: Math.max(0, top), bottom: window.innerHeight };
+  };
+
+  const render = (): void => {
+    frame = null;
+    if (disposed) return;
+    const band = visibleBand();
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderer.setScissorTest(true);
+    for (const id of order) {
+      const stage = stages.get(id);
+      if (!stage || !stage.ready || !stage.visible) continue;
+      paintCard(stage, renderer, band);
+    }
+  };
+
+  const requestRender = (): void => {
+    if (disposed || frame !== null) return;
+    frame = window.requestAnimationFrame(render);
+  };
+
+  const detachCard = (id: string): void => {
+    const stage = stages.get(id);
+    if (!stage) return;
+    stages.delete(id);
+    const index = order.indexOf(id);
+    if (index >= 0) order.splice(index, 1);
+    stage.card.classList.remove("is-3d");
+    if (stage.model) {
+      stage.pivot.remove(stage.model);
+      disposeScene(stage.model);
+      stage.model = null;
+    }
+    disposeScene(stage.scene);
+    requestRender();
+  };
+
+  const wanted = new Set<string>();
+
+  const activate = (card: HTMLElement): boolean => {
+    const productId = card.getAttribute("data-product-id") ?? "";
+    const item = byProduct.get(productId);
+    if (!item || stages.has(productId) || disposed) return false;
+    if (order.length >= budget) return false;
+
+    const stage = createCardStage(card, item);
+    stage.visible = true;
+    stages.set(productId, stage);
+    order.push(productId);
+    card.classList.add("is-3d");
+    loadModel(item.src)
+      .then((source) => {
+        if (disposed || stages.get(productId) !== stage) return;
+        const copy = cloneModel(source);
+        const box = new THREE.Box3().setFromObject(copy);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const centre = new THREE.Vector3();
+        box.getCenter(centre);
+        copy.position.sub(centre);
+        stage.pivot.add(copy);
+        stage.model = copy;
+        stage.radius = Math.max(size.x, size.y, size.z) * 0.5;
+        stage.ready = true;
+        requestRender();
+      })
+      .catch(() => {
+        if (stages.get(productId) === stage) detachCard(productId);
+      });
+    return true;
+  };
+
+  /** Fill the free slots with the cards that want one, oldest request first. */
+  const pump = (): void => {
+    if (disposed) return;
+    for (const productId of [...wanted]) {
+      if (order.length >= budget) break;
+      if (stages.has(productId)) continue;
+      const card = grid.querySelector<HTMLElement>('.card[data-product-id="' + productId + '"]');
+      if (card) activate(card);
+    }
+    // Anything off screen beyond the cap gives its slot back, so a long scroll never piles up.
+    if (order.length >= budget) {
+      for (const productId of [...order]) {
+        if (order.length < budget) break;
+        const stage = stages.get(productId);
+        if (stage && !stage.visible && !wanted.has(productId)) detachCard(productId);
+      }
+    }
+    requestRender();
+  };
+
+  // ---------- turning a card by hand ----------
+  // The drag starts on the card, but the moves are followed on the window: a finger that slips off a
+  // 185px card must keep turning it. Pointer capture is deliberately not used, because capturing on
+  // pointerdown would retarget the click that opens the product.
+  const pointers = new Map<number, { x: number; y: number }>();
+  let suppressClick = 0;
+  let dragProduct = "";
+  let pinchStart = 0;
+  let pinchZoom = 1;
+  let travelled = 0;
+
+  const stopDrag = (): void => {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragEnd);
+    window.removeEventListener("pointercancel", onDragEnd);
+    pointers.clear();
+    pinchStart = 0;
+    travelled = 0;
+    const stage = dragProduct ? stages.get(dragProduct) : undefined;
+    dragProduct = "";
+    if (stage) window.setTimeout(() => stage.card.classList.remove("is-turning"), 140);
+  };
+
+  const onDragMove = (event: PointerEvent): void => {
+    if (!dragProduct) return;
+    const previous = pointers.get(event.pointerId);
+    const stage = stages.get(dragProduct);
+    if (!previous || !stage) return;
+    const dx = event.clientX - previous.x;
+    const dy = event.clientY - previous.y;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      if (!a || !b || !pinchStart) return;
+      stage.state.zoom = zoomFromPinch(pinchZoom, pinchStart, Math.hypot(a.x - b.x, a.y - b.y));
+      event.preventDefault();
+      requestRender();
+      return;
+    }
+
+    travelled += Math.abs(dx) + Math.abs(dy);
+    if (travelled < CARD_DRAG_THRESHOLD) return;
+    const next = applyDrag(stage.state.yaw, stage.state.pitch, dx, dy);
+    stage.state.yaw = next.yaw;
+    stage.state.pitch = next.pitch;
+    stage.card.classList.add("is-turning");
+    suppressClick = Date.now() + 400;
+    requestRender();
+  };
+
+  const onDragEnd = (event: PointerEvent): void => {
+    pointers.delete(event.pointerId);
+    if (pointers.size > 0) {
+      pinchStart = 0;
+      return;
+    }
+    stopDrag();
+  };
+
+  const onPointerDown = (event: PointerEvent): void => {
+    const card = event.currentTarget as HTMLElement;
+    const productId = card.getAttribute("data-product-id") ?? "";
+    if (!stages.has(productId)) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (dragProduct && dragProduct !== productId) return;
+    if (pointers.size === 0) {
+      dragProduct = productId;
+      travelled = 0;
+      window.addEventListener("pointermove", onDragMove);
+      window.addEventListener("pointerup", onDragEnd);
+      window.addEventListener("pointercancel", onDragEnd);
+    }
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const stage = stages.get(productId);
+      if (a && b && stage) {
+        pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
+        pinchZoom = stage.state.zoom;
+      }
+    }
+  };
+
+  /** Nor may the browser start its own image drag half way through a turn. */
+  const onDragStart = (event: DragEvent): void => {
+    event.preventDefault();
+  };
+
+  /** A drag must never navigate: the card is a link. */
+  const onClick = (event: MouseEvent): void => {
+    if (Date.now() > suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick = 0;
+  };
+
+  for (const card of cards) {
+    card.addEventListener("pointerdown", onPointerDown);
+    card.addEventListener("click", onClick, true);
+    card.addEventListener("dragstart", onDragStart);
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const card = entry.target as HTMLElement;
+        const productId = card.getAttribute("data-product-id") ?? "";
+        const stage = stages.get(productId);
+        if (entry.isIntersecting) {
+          wanted.add(productId);
+          if (stage) stage.visible = true;
+        } else {
+          wanted.delete(productId);
+          if (stage) stage.visible = false;
+        }
+      }
+      pump();
+    },
+    { rootMargin: "320px 0px" }
+  );
+  for (const card of cards) observer.observe(card);
+
+  const onScroll = (): void => {
+    pump();
+    requestRender();
+  };
+  const onResize = (): void => {
+    size();
+    requestRender();
+  };
+  const onVisibility = (): void => {
+    if (document.hidden) {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = null;
+      return;
+    }
+    requestRender();
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onResize);
+  document.addEventListener("visibilitychange", onVisibility);
+  pump();
+  requestRender();
+
+  return {
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibility);
+      for (const card of cards) {
+        card.removeEventListener("pointerdown", onPointerDown);
+        card.removeEventListener("click", onClick, true);
+        card.removeEventListener("dragstart", onDragStart);
+        card.classList.remove("is-3d", "is-turning");
+      }
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = null;
+      stopDrag();
+      for (const id of [...order]) detachCard(id);
+      stages.clear();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    },
+    activeCount: () => order.length,
+    state(productId: string) {
+      const stage = stages.get(productId);
+      return stage ? { ...stage.state, ready: stage.ready } : null;
+    },
+    isBusy: () => frame !== null,
+    turn(productId: string, yawDelta: number, pitchDelta = 0): boolean {
+      const stage = stages.get(productId);
+      if (!stage || !stage.ready) return false;
+      const next = applyDrag(stage.state.yaw, stage.state.pitch, yawDelta * 300, pitchDelta * 300);
+      stage.state.yaw = next.yaw;
+      stage.state.pitch = next.pitch;
+      requestRender();
+      return true;
     },
   };
 }

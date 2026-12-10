@@ -61,3 +61,57 @@ export function isModelForProduct(entry: ModelEntry, productName: string): boole
   const norm = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, " ");
   return norm(entry.productName) === norm(productName);
 }
+
+/** What the browser can tell us about the device the catalogue is being read on. */
+export interface CardFacts {
+  webgl: boolean;
+  saveData: boolean;
+  slowNetwork?: boolean;
+  /** navigator.deviceMemory, in GB, when the browser reports it. */
+  memoryGb?: number;
+  /** navigator.hardwareConcurrency, when the browser reports it. */
+  cores?: number;
+  /** A coarse pointer, i.e. a phone or a tablet. */
+  touchFirst?: boolean;
+}
+
+/**
+ * How many product cards may hold a live model at once. Zero means the catalogue keeps its
+ * photographs: a device that is short of memory, saving data or without WebGL must not pay for 3D.
+ */
+export function cardBudget(facts: CardFacts): number {
+  if (!facts.webgl) return 0;
+  if (facts.saveData) return 0;
+  if (facts.slowNetwork) return 0;
+  if (facts.memoryGb !== undefined && facts.memoryGb > 0 && facts.memoryGb <= 2) return 0;
+  if (facts.cores !== undefined && facts.cores > 0 && facts.cores <= 2) return 4;
+  return facts.touchFirst ? 6 : 12;
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Where a card's model is drawn on the shared overlay canvas. The rect arrives in page coordinates
+ * (from getBoundingClientRect) and the answer is in canvas coordinates, where y counts up from the
+ * bottom, which is what WebGL's viewport and scissor rectangles expect.
+ */
+export function cardFrame(
+  rect: Box,
+  band: { top: number; bottom: number },
+  viewport: { width: number; height: number },
+  minimum = 8
+): { x: number; y: number; width: number; height: number } | null {
+  const top = Math.max(rect.top, band.top, 0);
+  const bottom = Math.min(rect.bottom, band.bottom, viewport.height);
+  const left = Math.max(rect.left, 0);
+  const right = Math.min(rect.right, viewport.width);
+  const height = Math.round(bottom - top);
+  const width = Math.round(right - left);
+  if (height < minimum || width < minimum) return null;
+  return { x: Math.round(left), y: Math.round(viewport.height - Math.round(bottom)), width, height };
+}

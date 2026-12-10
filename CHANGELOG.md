@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-10 — The 3D models move onto the product cards, and the whole catalogue has one
+
+- Every one of the 28 catalogue products now has its own real `.glb` model, and the model is drawn on
+  the product card itself rather than only behind a badge: a customer turns it in place, on desktop
+  with a drag and on a phone with a finger, and two fingers pinch to zoom. A tap still opens the
+  product, and the Add to cart button is never in the way.
+- Twenty-eight cards do not mean twenty-eight renderers. One renderer draws every card into its own
+  viewport and scissor rectangle on a single overlay canvas, twelve cards at a time on a desktop and
+  six on a phone, with a device that is saving data, on 2G, short of memory or without WebGL keeping
+  its photographs. There is no animation loop on the catalogue: frames are drawn when a card is
+  turned, scrolled, resized or finished loading, so an idle grid costs nothing.
+- Six products are sold under someone else's brand (Indomie, Peak Milk, Coca-Cola, Climax, Pepsi,
+  Dudu). Their models are generic packs of the right type, the manifest marks them `neutral`, the
+  viewer says so in as many words, and no logo, brand name or invented variant appears anywhere.
+- Fixed while testing: the browser's own image drag used to swallow the pointer moves half way
+  through turning a card, so a turn stopped after one step; the photograph behind a model no longer
+  starts one. A disposed viewer's canvas is replaced, because a lost context cannot be revived on the
+  same element.
+- Tests: `apps/web/tests/product3d.test.mjs` (23) now checks that the manifest covers the catalogue
+  exactly, that each product has a distinct model, that only the branded products are neutral, that a
+  card's model is drawn inside that card in the canvas's bottom-up coordinates, that a card under the
+  sticky header is clipped rather than moved, that the device budget refuses 3D where it cannot be
+  afforded, and that the cards share one renderer.
+
 ## 2026-12-10 — Real 3D products across the storefront
 
 - Twelve catalogue products now have real, interactive `.glb` models: a rice sack, a beans sack, a

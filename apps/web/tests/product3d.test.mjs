@@ -148,12 +148,29 @@ test("every product appears at most once and every model declares its licence", 
   }
 });
 
-test("the pilot covers different product shapes across categories", () => {
+test("every product in the catalogue has its own model, and no model is a copy", () => {
+  const products = catalogueProducts();
+  const ids = new Set(manifest.models.map((entry) => entry.product));
+  const missing = products.filter((p) => !ids.has(p.id)).map((p) => p.id);
+  assert.deepEqual(missing, [], "every catalogue product is mapped");
+  assert.equal(manifest.models.length, products.length, "one model per product");
   const categories = new Set(manifest.models.map((entry) => entry.category));
-  assert.ok(categories.size >= 5, `pilot spans at least five categories, got ${categories.size}`);
-  assert.ok(manifest.models.length >= 10, `at least ten models in the pilot, got ${manifest.models.length}`);
+  assert.ok(categories.size >= 6, `models span every category, got ${categories.size}`);
   const shapes = new Set(manifest.models.map((entry) => entry.src.replace("/static/models/", "").replace(".glb", "")));
-  assert.ok(shapes.size >= 10, "ten distinct models, not copies");
+  assert.equal(shapes.size, manifest.models.length, "each product has a distinct model file");
+});
+
+test("a branded product says its model is generic, and no model claims a brand", () => {
+  // The store cannot reproduce a manufacturer's pack without their artwork, so those products carry
+  // a neutral model of the pack type and the storefront says so. Nothing else may be flagged.
+  const neutral = manifest.models.filter((entry) => entry.neutral).map((entry) => entry.product).sort();
+  assert.deepEqual(neutral, ["p11", "p13", "p24", "p25", "p27", "p7"], "only the branded products are neutral");
+  for (const entry of manifest.models) {
+    assert.ok(/no brand artwork/i.test(entry.licence), `${entry.product} states there is no brand artwork`);
+  }
+  // A neutral model still carries the catalogue's own product name, never a made-up variant.
+  const names = new Set(catalogueProducts().map((p) => p.name));
+  for (const entry of manifest.models) assert.ok(names.has(entry.productName), `${entry.productName} is the catalogue's name`);
 });
 
 test("every glb is a real binary glTF with geometry inside", () => {
@@ -173,9 +190,57 @@ test("every glb is a real binary glTF with geometry inside", () => {
   }
 });
 
+test("a card's model is drawn inside that card, in the canvas's bottom-up coordinates", () => {
+  const viewport = { width: 1440, height: 1000 };
+  const band = { top: 64, bottom: 1000 };
+  // a card 185px square whose top is 130px down the page
+  const frame = policy.cardFrame({ left: 113, top: 130, right: 298, bottom: 315 }, band, viewport);
+  assert.deepEqual(frame, { x: 113, y: 1000 - 315, width: 185, height: 185 });
+});
+
+test("a card half under the sticky header is clipped, not moved", () => {
+  const viewport = { width: 1440, height: 1000 };
+  const band = { top: 64, bottom: 1000 };
+  const frame = policy.cardFrame({ left: 100, top: 0, right: 300, bottom: 200 }, band, viewport);
+  assert.equal(frame.y, 1000 - 200, "the bottom edge is untouched");
+  assert.equal(frame.height, 136, "only the part under the header is dropped");
+});
+
+test("a card that is off screen, or too small to see, draws nothing", () => {
+  const viewport = { width: 1440, height: 1000 };
+  const band = { top: 0, bottom: 1000 };
+  assert.equal(policy.cardFrame({ left: 10, top: -300, right: 200, bottom: -120 }, band, viewport), null);
+  assert.equal(policy.cardFrame({ left: 10, top: 1200, right: 200, bottom: 1380 }, band, viewport), null);
+  assert.equal(policy.cardFrame({ left: 0, top: 0, right: 0, bottom: 0 }, band, viewport), null);
+  assert.equal(policy.cardFrame({ left: 1500, top: 100, right: 1700, bottom: 300 }, band, viewport), null);
+});
+
+test("cards get a budget, and a device that cannot afford 3D gets none", () => {
+  const desktop = policy.cardBudget({ webgl: true, saveData: false, memoryGb: 8, cores: 8 });
+  assert.ok(desktop >= 8, `a desktop may hold a row of models, got ${desktop}`);
+  assert.equal(policy.cardBudget({ webgl: false, saveData: false }), 0, "no WebGL, no models");
+  assert.equal(policy.cardBudget({ webgl: true, saveData: true }), 0, "Save-Data keeps the photographs");
+  assert.equal(policy.cardBudget({ webgl: true, saveData: false, slowNetwork: true }), 0, "a 2G connection keeps them too");
+  assert.equal(policy.cardBudget({ webgl: true, saveData: false, memoryGb: 2 }), 0, "a 2 GB phone keeps them");
+  const phone = policy.cardBudget({ webgl: true, saveData: false, memoryGb: 4, cores: 8, touchFirst: true });
+  assert.ok(phone > 0 && phone < desktop, `a phone holds fewer models than a desktop, got ${phone}`);
+});
+
+test("every card shares one renderer instead of opening one per card", () => {
+  const source = readFileSync(new URL("../src/product3d.ts", import.meta.url), "utf8");
+  const cardSection = source.slice(source.indexOf("export function mountCatalogueCards"));
+  assert.ok(/new THREE\.WebGLRenderer/.test(cardSection), "the card layer builds a renderer");
+  assert.equal(cardSection.match(/new THREE\.WebGLRenderer/g).length, 1, "exactly one renderer for all the cards");
+  assert.ok(/setScissor\(/.test(source) && /setViewport\(/.test(source), "each card gets a viewport and a scissor");
+  assert.ok(/requestAnimationFrame/.test(cardSection), "frames are scheduled on demand");
+  assert.ok(!/setInterval/.test(cardSection), "no timer drives the cards");
+  assert.ok(/pointer-events: none|v3d-cards-canvas/.test(source), "the overlay never takes a pointer event");
+  assert.ok(/capture: true|, true\)/.test(cardSection), "the click that follows a drag is swallowed in the capture phase");
+});
+
 test("the manifest is small enough to fetch on every page", () => {
   const bytes = statSync(manifestPath).size;
-  assert.ok(bytes < 12_000, `manifest is ${bytes} bytes`);
+  assert.ok(bytes < 24_000, `manifest is ${bytes} bytes`);
 });
 
 test("the loader never bundles Three.js into the first paint", () => {
