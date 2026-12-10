@@ -16,7 +16,7 @@ import { transformSync } from "esbuild";
 
 const source = readFileSync(new URL("../src/frame-loop.ts", import.meta.url), "utf8");
 const compiled = transformSync(source, { loader: "ts", format: "esm", target: "es2020" }).code;
-const { createFrameLoop, createIntro, resizeDecision } = await import(
+const { createFrameLoop, createIntro, resizeDecision, stillFrameAllowed } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
@@ -31,6 +31,7 @@ function harness({ frameMs = 1000 / 60 } = {}) {
   const intro = createIntro(900);
   const loop = createFrameLoop({
     request: (callback) => {
+      state.requests += 1;
       const handle = nextHandle++;
       pending.set(handle, callback);
       return handle;
@@ -299,6 +300,7 @@ function miniScene({ animate = true, visible = true, hidden = false } = {}) {
     paints: 0,
     lastPaintSize: null,
     stageScale: 0.72,
+    requests: 0,
   };
 
   const intro = createIntro(900);
@@ -332,6 +334,19 @@ function miniScene({ animate = true, visible = true, hidden = false } = {}) {
       state.width = width;
       state.height = height;
       if (resizeDecision({ animate: state.animate, visible: state.visible, hidden: state.hidden }) === "still") {
+        if (!intro.done) state.stageScale = 0.72 + intro.tick(1000) * 0.28;
+        paint();
+      }
+    },
+    /** hero3d.ts: setMode(). */
+    setMode(next) {
+      state.animate = next === "animate";
+      if (state.animate) {
+        scene.run();
+        return;
+      }
+      loop.stop();
+      if (stillFrameAllowed({ animate: state.animate, visible: state.visible, hidden: state.hidden })) {
         if (!intro.done) state.stageScale = 0.72 + intro.tick(1000) * 0.28;
         paint();
       }
@@ -467,4 +482,112 @@ test("the scene's resizer asks the shared decision instead of painting whenever 
   assert.ok(/resizeDecision\(/.test(resizer), "the resizer consults resizeDecision");
   assert.ok(!/!loop\.running/.test(resizer), "it no longer paints just because the loop is idle");
   assert.ok(/resize\(\)/.test(resizer), "it still applies the new dimensions");
+});
+
+/* ---------- switching to static: the motion-preference transition ---------- */
+
+test("switching to static while visible stops the loop and draws one frame", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  const paints = s.state.paints;
+  assert.equal(s.pendingCount(), 1, "animating before the switch");
+
+  s.setMode("static");
+  assert.equal(s.pendingCount(), 0, "the loop stopped immediately");
+  assert.equal(s.loop.running, false);
+  assert.equal(s.state.paints, paints + 1, "exactly one still frame was drawn");
+  assert.equal(s.intro.done, true, "the still frame is the finished entrance");
+
+  const requests = s.state.requests;
+  s.frames(400);
+  assert.equal(s.state.paints, paints + 1, "nothing further was painted");
+  assert.equal(s.pendingCount(), 0);
+  assert.equal(s.state.requests, requests, "no frame was requested after the switch");
+});
+
+test("switching to static while off screen draws nothing and leaves the entrance frozen", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  const paints = s.state.paints;
+  const progress = s.intro.progress;
+  const scale = s.state.stageScale;
+
+  s.state.visible = false;
+  s.stop();
+  s.setMode("static");
+
+  assert.equal(s.state.paints, paints, "nothing was drawn while off screen");
+  assert.equal(s.intro.progress, progress, "the entrance did not advance");
+  assert.equal(s.state.stageScale, scale, "the entrance did not jump to the end");
+  assert.equal(s.pendingCount(), 0, "the loop is not running");
+  assert.equal(s.loop.running, false);
+});
+
+test("switching to static while the tab is hidden draws nothing", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  const paints = s.state.paints;
+  const progress = s.intro.progress;
+
+  s.state.hidden = true;
+  s.stop();
+  s.setMode("static");
+
+  assert.equal(s.state.paints, paints);
+  assert.equal(s.intro.progress, progress);
+  assert.equal(s.pendingCount(), 0);
+});
+
+test("coming back into view after the switch draws exactly one static frame", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  s.state.hidden = true;
+  s.stop();
+  s.setMode("static");
+  const paints = s.state.paints;
+
+  s.state.hidden = false;
+  s.state.visible = true;
+  s.run();
+  assert.equal(s.state.paints, paints + 1, "one static frame on the way back");
+  assert.equal(s.intro.done, true);
+  assert.equal(s.pendingCount(), 0, "still no loop");
+
+  const requests = s.state.requests;
+  s.frames(300);
+  assert.equal(s.state.paints, paints + 1, "and it stays a still frame");
+  assert.equal(s.state.requests, requests);
+});
+
+test("static mode never schedules an animation loop", () => {
+  const s = miniScene({ animate: false });
+  s.run();
+  const requests = s.state.requests;
+  assert.equal(requests, 0, "the first still frame scheduled nothing");
+  assert.equal(s.state.paints, 1);
+
+  s.resize(600, 400);
+  s.setMode("static");
+  s.setMode("static");
+  assert.equal(s.state.requests, requests, "resizes and repeated switches schedule nothing");
+  assert.equal(s.pendingCount(), 0);
+});
+
+test("the scene's setMode asks the shared predicate before painting", () => {
+  const scene = readFileSync(new URL("../src/hero3d.ts", import.meta.url), "utf8");
+  const raw = scene.slice(scene.indexOf("setMode(next: HeroMode)"), scene.indexOf("dispose(): void {"));
+  const code = raw.replace(/\/\/.*$/gm, ""); // comments are not behaviour
+  assert.ok(/loop\.stop\(\)/.test(code), "the loop is stopped first");
+  assert.ok(/stillFrameAllowed\(/.test(code), "the still frame is guarded");
+  assert.ok(
+    code.indexOf("loop.stop()") < code.indexOf("paintOnce()"),
+    "stop happens before any still frame is drawn"
+  );
+  const between = code.slice(code.indexOf("loop.stop()"), code.indexOf("paintOnce()"));
+  assert.ok(/stillFrameAllowed\(/.test(between) && /if \(/.test(between), "paintOnce sits behind the predicate");
+  assert.ok(!/\}\s*else\s*\{[^}]*paintOnce\(\)/.test(code), "no unconditional paint on a branch");
 });

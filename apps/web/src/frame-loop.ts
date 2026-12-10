@@ -154,6 +154,17 @@ export interface RenderState {
 export type ResizeDecision = "skip" | "still";
 
 /**
+ * May one still frame be drawn right now?
+ *
+ * Only when nothing is animating and someone can actually see it. A parked hero (off screen or a
+ * hidden tab) must stay dark, and drawing there would also finish the entrance unseen, because the
+ * still-frame path completes it in a single step.
+ */
+export function stillFrameAllowed(state: RenderState): boolean {
+  return !state.animate && !state.hidden && state.visible;
+}
+
+/**
  * What a resize is allowed to draw.
  *
  * An animated scene never paints from a resize: the loop owns every frame, so a resize while the
@@ -163,7 +174,5 @@ export type ResizeDecision = "skip" | "still";
  * path tick it.
  */
 export function resizeDecision(state: RenderState): ResizeDecision {
-  if (state.animate) return "skip";
-  if (state.hidden || !state.visible) return "skip";
-  return "still";
+  return stillFrameAllowed(state) ? "still" : "skip";
 }

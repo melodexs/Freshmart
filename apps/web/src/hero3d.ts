@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { createFrameLoop, createIntro, resizeDecision } from "./frame-loop";
+import { createFrameLoop, createIntro, resizeDecision, stillFrameAllowed } from "./frame-loop";
 
 export type HeroMode = "animate" | "static";
 export type HeroQuality = "high" | "low";
@@ -488,12 +488,14 @@ export function start(options: StartOptions): void {
     start,
     setMode(next: HeroMode): void {
       animate = next === "animate";
-      if (!animate) {
-        loop.stop();
-        paintOnce();
-      } else {
+      if (animate) {
         run();
+        return;
       }
+      // Stop the loop first, then draw the still frame only if someone can see it. A parked hero
+      // stays parked: paintOnce() would also finish the entrance in one step, unseen.
+      loop.stop();
+      if (stillFrameAllowed({ animate, visible, hidden: document.hidden })) paintOnce();
     },
     dispose(): void {
       teardown(false);
