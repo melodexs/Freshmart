@@ -141,3 +141,29 @@ export function createIntro(durationMs = 900): Intro {
     },
   };
 }
+
+export interface RenderState {
+  /** True when the scene animates, false when it is a single still frame (reduced motion). */
+  animate: boolean;
+  /** The hero's last known on-screen state. */
+  visible: boolean;
+  /** document.hidden. */
+  hidden: boolean;
+}
+
+export type ResizeDecision = "skip" | "still";
+
+/**
+ * What a resize is allowed to draw.
+ *
+ * An animated scene never paints from a resize: the loop owns every frame, so a resize while the
+ * hero is parked (off screen or a hidden tab) must stay dark, and a running loop picks up the new
+ * size on its next frame. A still scene has no loop, so it redraws once, and only while someone can
+ * actually see it. Resizing never advances the entrance, because only the loop and the still-frame
+ * path tick it.
+ */
+export function resizeDecision(state: RenderState): ResizeDecision {
+  if (state.animate) return "skip";
+  if (state.hidden || !state.visible) return "skip";
+  return "still";
+}

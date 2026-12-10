@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { createFrameLoop, createIntro } from "./frame-loop";
+import { createFrameLoop, createIntro, resizeDecision } from "./frame-loop";
 
 export type HeroMode = "animate" | "static";
 export type HeroQuality = "high" | "low";
@@ -434,7 +434,9 @@ export function start(options: StartOptions): void {
 
   const resizer = new ResizeObserver(() => {
     resize();
-    if (!loop.running) paintOnce();
+    // Only a still scene may draw here: a parked animated scene must stay parked, and the running
+    // loop renders the new size on its next frame.
+    if (resizeDecision({ animate, visible, hidden: document.hidden }) === "still") paintOnce();
   });
   resizer.observe(container);
 

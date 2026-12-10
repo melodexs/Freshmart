@@ -16,7 +16,7 @@ import { transformSync } from "esbuild";
 
 const source = readFileSync(new URL("../src/frame-loop.ts", import.meta.url), "utf8");
 const compiled = transformSync(source, { loader: "ts", format: "esm", target: "es2020" }).code;
-const { createFrameLoop, createIntro } = await import(
+const { createFrameLoop, createIntro, resizeDecision } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
@@ -277,4 +277,194 @@ test("reduced motion never reaches the loop start", () => {
   assert.ok(/paintOnce\(\)/.test(runBody), "static mode paints a single frame");
   const staticBranch = runBody.slice(runBody.indexOf("if (!animate)"), runBody.indexOf("loop.start()"));
   assert.ok(!/loop\.start\(\)/.test(staticBranch), "static mode never starts the loop");
+});
+
+/* ---------- resize: the scene's actual render decision, not just the scheduler ---------- */
+
+/**
+ * A miniature of the scene's render lifecycle, wired the same way hero3d.ts wires it: one loop,
+ * one entrance, and the shared resize decision. It counts paints and records the size each paint
+ * used, so the resize rules can be asserted instead of described.
+ */
+function miniScene({ animate = true, visible = true, hidden = false } = {}) {
+  let nextHandle = 1;
+  let now = 0;
+  const pending = new Map();
+  const state = {
+    animate,
+    visible,
+    hidden,
+    width: 528,
+    height: 480,
+    paints: 0,
+    lastPaintSize: null,
+    stageScale: 0.72,
+  };
+
+  const intro = createIntro(900);
+  const paint = () => {
+    state.paints += 1;
+    state.lastPaintSize = [state.width, state.height];
+  };
+
+  const loop = createFrameLoop({
+    request: (callback) => {
+      const handle = nextHandle++;
+      pending.set(handle, callback);
+      return handle;
+    },
+    cancel: (handle) => pending.delete(handle),
+    now: () => now,
+    frameMs: 1000 / 60,
+    onFrame: (deltaMs) => {
+      if (!intro.done) state.stageScale = 0.72 + intro.tick(deltaMs) * 0.28;
+      paint();
+    },
+  });
+
+  const scene = {
+    state,
+    loop,
+    intro,
+    pendingCount: () => pending.size,
+    /** hero3d.ts: the ResizeObserver body. */
+    resize(width, height) {
+      state.width = width;
+      state.height = height;
+      if (resizeDecision({ animate: state.animate, visible: state.visible, hidden: state.hidden }) === "still") {
+        if (!intro.done) state.stageScale = 0.72 + intro.tick(1000) * 0.28;
+        paint();
+      }
+    },
+    /** hero3d.ts: run() and stop(). */
+    run() {
+      if (!state.visible || state.hidden) return;
+      if (!state.animate) {
+        if (!intro.done) state.stageScale = 0.72 + intro.tick(1000) * 0.28;
+        paint();
+        return;
+      }
+      loop.start();
+    },
+    stop() {
+      loop.stop();
+    },
+    advance(ms = 1000 / 60) {
+      now += ms;
+      const due = [...pending.entries()];
+      pending.clear();
+      for (const [, callback] of due) callback(now);
+    },
+    frames(ms) {
+      for (let spent = 0; spent < ms; spent += 1000 / 60) this.advance();
+    },
+  };
+  return scene;
+}
+
+test("resizeDecision only lets a visible still frame draw", () => {
+  assert.equal(resizeDecision({ animate: true, visible: true, hidden: false }), "skip");
+  assert.equal(resizeDecision({ animate: true, visible: false, hidden: false }), "skip");
+  assert.equal(resizeDecision({ animate: true, visible: true, hidden: true }), "skip");
+  assert.equal(resizeDecision({ animate: false, visible: true, hidden: false }), "still");
+  assert.equal(resizeDecision({ animate: false, visible: false, hidden: false }), "skip");
+  assert.equal(resizeDecision({ animate: false, visible: true, hidden: true }), "skip");
+});
+
+test("resize while animated and visible draws nothing itself, and the loop paints the new size", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  const before = s.state.paints;
+  assert.ok(before > 0);
+
+  s.resize(600, 400);
+  assert.equal(s.state.paints, before, "the resize painted nothing on its own");
+  assert.equal(s.state.lastPaintSize[0], 528, "the last paint was still the old size");
+
+  s.advance();
+  assert.equal(s.state.paints, before + 1, "the running loop painted once");
+  assert.deepEqual(s.state.lastPaintSize, [600, 400], "and it used the new dimensions");
+});
+
+test("resize while animated and off screen paints nothing and leaves the entrance where it was", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  const frozenProgress = s.intro.progress;
+  const frozenScale = s.state.stageScale;
+  const paints = s.state.paints;
+
+  s.state.visible = false;
+  s.stop();
+  s.resize(600, 400);
+  s.advance();
+
+  assert.equal(s.state.paints, paints, "no frame was drawn while parked");
+  assert.equal(s.intro.progress, frozenProgress, "the entrance did not advance");
+  assert.equal(s.state.stageScale, frozenScale, "the entrance did not jump to the end");
+  assert.equal(s.pendingCount(), 0, "nothing is scheduled while parked");
+});
+
+test("resize while the tab is hidden paints nothing and leaves the entrance where it was", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  const frozenProgress = s.intro.progress;
+  const paints = s.state.paints;
+
+  s.state.hidden = true;
+  s.stop();
+  s.resize(600, 400);
+
+  assert.equal(s.state.paints, paints);
+  assert.equal(s.intro.progress, frozenProgress);
+  assert.equal(s.pendingCount(), 0);
+});
+
+test("resume after a resize keeps one chain and paints at the new size", () => {
+  const s = miniScene();
+  s.run();
+  s.frames(300);
+  s.state.visible = false;
+  s.stop();
+  s.resize(700, 420);
+
+  s.state.visible = true;
+  s.run();
+  s.run();
+  assert.equal(s.pendingCount(), 1, "resuming twice still leaves one chain");
+
+  const before = s.state.paints;
+  s.advance();
+  assert.equal(s.state.paints, before + 1);
+  assert.deepEqual(s.state.lastPaintSize, [700, 420], "the resumed loop uses the new size");
+});
+
+test("a visible static hero redraws once per resize and never starts a loop", () => {
+  const s = miniScene({ animate: false });
+  s.run();
+  const afterStart = s.state.paints;
+  assert.equal(afterStart, 1, "the still frame is drawn once at start");
+
+  s.resize(600, 400);
+  assert.equal(s.state.paints, afterStart + 1, "one static redraw");
+  assert.equal(s.pendingCount(), 0, "no frame was scheduled");
+  assert.equal(s.loop.running, false);
+  assert.equal(s.intro.done, true, "a still frame is the finished entrance");
+});
+
+test("a hidden static hero does not redraw on resize", () => {
+  const s = miniScene({ animate: false, hidden: true });
+  s.resize(600, 400);
+  assert.equal(s.state.paints, 0);
+  assert.equal(s.pendingCount(), 0);
+});
+
+test("the scene's resizer asks the shared decision instead of painting whenever the loop is idle", () => {
+  const scene = readFileSync(new URL("../src/hero3d.ts", import.meta.url), "utf8");
+  const resizer = scene.slice(scene.indexOf("new ResizeObserver("), scene.indexOf("resizer.observe("));
+  assert.ok(/resizeDecision\(/.test(resizer), "the resizer consults resizeDecision");
+  assert.ok(!/!loop\.running/.test(resizer), "it no longer paints just because the loop is idle");
+  assert.ok(/resize\(\)/.test(resizer), "it still applies the new dimensions");
 });
