@@ -1,0 +1,56 @@
+# The 3D hero
+
+The homepage stages seven pieces of produce in 3D above the fold. This note explains what runs,
+what it costs, and what happens when it cannot run.
+
+## Files
+
+| File | Job |
+| --- | --- |
+| `apps/web/src/hero3d.ts` | Builds the scene with Three.js. Procedural geometry and materials, no models or textures to download. |
+| `apps/web/static/js/hero3d.js` | Built output. Lazy-loaded, homepage only. |
+| `apps/web/static/js/hero-loader.js` | Decides whether to load the scene at all, then loads it once. Plain JS so it can be unit tested. |
+| `apps/web/static/storefront3d.css` | The hero stage, the product-card and category polish, the reduced-motion rules. |
+| `apps/web/tests/hero-loader.test.mjs` | Pins the loader decision. |
+
+## What decides whether the scene runs
+
+`freshmartHero3dLoader.decide()` returns one of three answers:
+
+| Condition | Result |
+| --- | --- |
+| No WebGL context | `off` — the photo hero stays |
+| `navigator.connection.saveData` | `off` — the photo hero stays |
+| `prefers-reduced-motion: reduce` | `static` — one frame is drawn, nothing moves |
+| Otherwise | `animate` |
+
+Quality is `low` on narrow screens or low-core, low-memory devices: fewer segments, no shadow
+maps, a lower pixel-ratio cap, and two fewer items. The scene renders at most 1.75 device pixels
+per CSS pixel, pauses when the hero leaves the viewport or the tab is hidden, and stops entirely if
+the WebGL context is lost.
+
+## Why the photo cards are still in the markup
+
+They are the fallback. The stylesheet retires them only while the stage carries `.hero3d-on`, which
+is added after the renderer has been created and the first frame has been painted. If the bundle
+404s, the context cannot be created, or the visitor has save-data, nothing hides them.
+
+## Rebuilding
+
+    cd apps/web
+    npm run build
+
+That runs `tsc --noEmit`, rebuilds `static/js/main.js`, then bundles `src/hero3d.ts` into
+`static/js/hero3d.js` with `--global-name=freshmartHero3d`. Commit both bundles: CI fails if
+`static/js` is out of date.
+
+## Security
+
+The Content Security Policy is unchanged: the scene is a same-origin script and needs nothing else.
+There is no CDN, no inline script and no network call from the scene.
+
+## Cost
+
+`static/js/hero3d.js` is about 573 kB minified, 148 kB gzipped, and is requested only on the
+homepage and only when the loader decides the device can afford it. It never blocks the product
+grid, the cart or checkout, which are all server-rendered or in `main.js`.

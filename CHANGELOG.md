@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-10 — A 3D produce hero and a sharper storefront
+
+- The homepage hero now stages the produce in 3D: seven glossy items (apple, orange, lemon, tomato,
+  pear, grapes, carrot) built procedurally with Three.js, lit like a counter, with soft contact
+  shadows, a gold halo and a gentle float. It is a separate bundle loaded only on the homepage,
+  only after the browser is idle, and only when WebGL is available and save-data is off.
+- Nothing about the shop changed. The cart, checkout, orders, staff area, pricing, stock and
+  delivery rules are the same code; the scene reads no business data and makes no requests.
+- Fallbacks: no WebGL or save-data keeps the previous photo hero untouched; `prefers-reduced-motion`
+  renders one still frame and turns off the card animations; if the scene bundle fails to load the
+  photos stay. The scene pauses when the hero scrolls away or the tab is hidden.
+- Product cards gain a staggered entrance, a depth-on-hover lift, larger serif names and prices,
+  pill buttons, and an instant acknowledgement when something goes in the basket (card flash plus
+  a popping cart count). Category cards get per-category artwork glows and a visible focus ring.
+  All of it is CSS transforms and transitions scoped to the catalogue, so the product page is
+  untouched.
+- Built with the existing pipeline: `esbuild src/hero3d.ts` into `static/js/hero3d.js`, bundled
+  locally with no CDN, and the Content Security Policy is unchanged.
+- Tests: `apps/web/tests/hero-loader.test.mjs` pins the loader decision (no WebGL, save-data,
+  reduced motion, no hero, one request only). Verified in a real browser through the DevTools
+  protocol: catalogue loads, category filter, search, add to cart, quantity change, checkout modal
+  for a signed-in customer, reduced-motion still frame, and the photo fallback.
+
 ## 2026-12-06 — Customers confirm a cancellation in a Freshmart dialog
 
 - The customer's Cancel order button no longer uses HTMX's `hx-confirm`, which called the

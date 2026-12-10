@@ -1,0 +1,172 @@
+/* OGS storefront, third layer: the 3D hero and the polish around it.
+ *
+ * Loaded after styles.css and premium.css, so it only refines. Nothing here hides or replaces
+ * business information: names, prices, stock notes and buttons keep their own markup. When 3D is
+ * off (no WebGL, save-data, a failed script) the photo hero stays exactly as it was, because the
+ * rules that retire it only apply while the scene has added .hero3d-on to the stage.
+ */
+
+/* ---------- hero: the produce stage ---------- */
+.hero-stage{position:relative; isolation:isolate;}
+.hero3d{
+  position:absolute; inset:0; z-index:3; pointer-events:none;
+  opacity:0; transition:opacity .7s var(--ease);
+}
+.hero3d.hero3d-on{opacity:1;}
+.hero3d canvas{display:block; width:100% !important; height:100% !important;}
+/* A warm pool of light under the fruit, painted by CSS so the canvas can stay transparent. */
+.hero-stage.hero3d-on::after{
+  content:""; position:absolute; z-index:2; left:50%; bottom:6%; width:78%; height:38%;
+  transform:translateX(-50%); border-radius:50%; pointer-events:none;
+  background:radial-gradient(ellipse at center, rgba(240,213,140,.30), rgba(217,178,90,.10) 45%, transparent 72%);
+  filter:blur(6px);
+}
+/* Once the scene is drawing, the photo cards step aside; they remain the fallback otherwise. */
+.hero-stage.hero3d-on .float-card{display:none;}
+.hero-stage.hero3d-on .hero-badge{
+  top:auto; bottom:2px; left:50%; width:auto; height:auto; transform:translateX(-50%);
+  display:inline-flex; align-items:center; gap:8px; padding:9px 18px; border-radius:999px;
+  background:linear-gradient(180deg, rgba(240,213,140,.96), rgba(217,178,90,.96)); color:#2a1c00;
+  box-shadow:0 14px 30px -12px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.6);
+  animation:bob 6s ease-in-out infinite;
+}
+.hero-stage.hero3d-on .hero-badge span{font-size:.62rem; letter-spacing:.14em;}
+.hero-stage.hero3d-on .hero-badge strong{font-family:var(--serif); font-size:1rem; font-weight:700;}
+/* While the scene bundle is being fetched, keep the photos: no empty hole if it never arrives. */
+.hero3d.hero3d-pending:not(.hero3d-on){opacity:0;}
+
+@media (max-width:860px){
+  .hero-stage.hero3d-on::after{bottom:2%; height:34%;}
+  .hero-stage.hero3d-on .hero-badge{bottom:-6px; padding:7px 14px;}
+  .hero-stage.hero3d-on .hero-badge strong{font-size:.92rem;}
+}
+
+/* ---------- product cards: depth, entrance, feedback ---------- */
+#productGrid:not(.pdp-grid) .card{
+  position:relative; will-change:transform;
+  transition:transform .38s var(--ease), box-shadow .38s var(--ease), border-color .38s var(--ease);
+  animation:cardIn .52s var(--ease) both;
+  animation-delay:calc(var(--i, 0) * 26ms);
+}
+#productGrid:not(.pdp-grid) .card:hover,#productGrid:not(.pdp-grid) .card:focus-within{
+  transform:translateY(-6px) rotateX(2.2deg) rotateY(-1.4deg);
+  box-shadow:0 28px 48px -26px rgba(15,46,33,.55), 0 0 0 1px rgba(217,178,90,.45);
+}
+#productGrid:not(.pdp-grid) .card .thumb{position:relative; overflow:hidden; transition:background .35s var(--ease);}
+#productGrid:not(.pdp-grid) .card .thumb img,#productGrid:not(.pdp-grid) .card .thumb svg{transition:transform .5s var(--ease);}
+#productGrid:not(.pdp-grid) .card:hover .thumb img{transform:scale(1.07) translateY(-2px);}
+#productGrid:not(.pdp-grid) .card:hover .thumb svg{transform:scale(1.05);}
+#productGrid:not(.pdp-grid) .card .photo-wrap{position:relative;}
+#productGrid:not(.pdp-grid) .card .thumb::after{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:radial-gradient(circle at 50% 115%, rgba(217,178,90,.22), transparent 62%);
+  opacity:0; transition:opacity .35s var(--ease);
+}
+#productGrid:not(.pdp-grid) .card:hover .thumb::after{opacity:1;}
+#productGrid:not(.pdp-grid) .card .price{font-variant-numeric:tabular-nums; letter-spacing:-.01em;}
+#productGrid:not(.pdp-grid) .card .add-btn{
+  background:linear-gradient(180deg, var(--green-500), var(--green-700));
+  box-shadow:0 8px 18px -12px rgba(18,40,29,.8); transition:transform .2s var(--ease), box-shadow .2s var(--ease);
+}
+#productGrid:not(.pdp-grid) .card .add-btn:hover{transform:translateY(-1px); box-shadow:0 12px 22px -12px rgba(18,40,29,.9);}
+#productGrid:not(.pdp-grid) .card .add-btn:active{transform:translateY(1px) scale(.98);}
+/* The moment an item goes in the basket, the card says so, even though the button becomes a stepper. */
+#productGrid:not(.pdp-grid) .card.just-added{animation:cardPop .55s var(--ease);}
+#productGrid:not(.pdp-grid) .card.just-added .thumb{background:#eef7f0;}
+#productGrid:not(.pdp-grid) .card.just-added::after{
+  content:""; position:absolute; inset:-1px; border-radius:inherit; pointer-events:none;
+  box-shadow:0 0 0 2px rgba(63,138,99,.55), 0 18px 30px -18px rgba(63,138,99,.6);
+  animation:ringFade .7s var(--ease) forwards;
+}
+.cart-count.pop,.fab-count.pop{animation:countPop .45s var(--ease);}
+
+
+/* ---------- quieter static refinements: type, thumbs, buttons ---------- */
+.section-title h2{position:relative; padding-bottom:10px;}
+.section-title h2::after{
+  content:""; position:absolute; left:0; bottom:0; width:38px; height:3px; border-radius:3px;
+  background:linear-gradient(90deg, var(--gold), rgba(217,178,90,0));
+}
+#productGrid:not(.pdp-grid) .card .thumb{
+  border-radius:14px;
+  background:linear-gradient(160deg, #fdfaf3 0%, #f4efe1 100%);
+  box-shadow:inset 0 0 0 1px rgba(15,46,33,.06), 0 10px 20px -18px rgba(15,46,33,.5);
+}
+#productGrid:not(.pdp-grid) .card h3{font-family:var(--serif); font-weight:500; font-size:1rem; letter-spacing:-.01em; line-height:1.25;}
+#productGrid:not(.pdp-grid) .card .price{font-family:var(--serif); font-size:1.08rem; color:var(--forest);}
+#productGrid:not(.pdp-grid) .card s.was{font-size:.78rem; opacity:.55; margin-left:6px;}
+#productGrid:not(.pdp-grid) .card .add-btn{
+  border-radius:999px; padding:8px 16px; font-weight:600; letter-spacing:.01em;
+  background:linear-gradient(180deg, var(--green-500), var(--green-700)); color:#fff;
+}
+#productGrid:not(.pdp-grid) .card .stepper button{border-radius:999px; border-color:rgba(15,46,33,.18);}
+#productGrid:not(.pdp-grid) .card .stepper button:hover{border-color:var(--gold); color:var(--green-900);}
+.cat-cards .cat-card strong{font-family:var(--serif); font-weight:500; font-size:1.02rem;}
+.cat-cards .cat-card small{letter-spacing:.06em; text-transform:uppercase; font-size:.66rem; opacity:.62;}
+.cat-cards .cat-card .cat-ico{font-size:2.1rem;}
+
+/* ---------- shelf strips and category artwork ---------- */
+.shelf-row .mini-card{transition:transform .32s var(--ease), box-shadow .32s var(--ease);}
+.shelf-row .mini-card:hover{transform:translateY(-4px); box-shadow:0 20px 34px -22px rgba(15,46,33,.5);}
+.shelf-row .mini-card .thumb{overflow:hidden;}
+.shelf-row .mini-card .thumb img,.shelf-row .mini-card .thumb svg{transition:transform .45s var(--ease);}
+.shelf-row .mini-card:hover .thumb img{transform:scale(1.06);}
+
+.cat-cards .cat-card{position:relative; overflow:hidden; isolation:isolate;}
+.cat-cards .cat-card::before{
+  content:""; position:absolute; inset:-45% -25% auto -25%; height:190%; z-index:-1; opacity:.75;
+  background:radial-gradient(circle at 26% 16%, hsl(var(--hue,150) 64% 58% / .34), transparent 62%);
+  transition:opacity .35s var(--ease), transform .5s var(--ease);
+}
+.cat-cards .cat-card:hover::before{opacity:1; transform:translateY(3%);}
+.cat-cards .cat-card:nth-child(6n+1){--hue:14;}
+.cat-cards .cat-card:nth-child(6n+2){--hue:44;}
+.cat-cards .cat-card:nth-child(6n+3){--hue:104;}
+.cat-cards .cat-card:nth-child(6n+4){--hue:168;}
+.cat-cards .cat-card:nth-child(6n+5){--hue:212;}
+.cat-cards .cat-card:nth-child(6n+6){--hue:284;}
+.cat-cards .cat-card .cat-ico{
+  transition:transform .42s var(--ease), filter .42s var(--ease);
+  filter:drop-shadow(0 8px 12px rgba(15,46,33,.18));
+}
+.cat-cards .cat-card:focus-visible{outline:2px solid var(--gold); outline-offset:3px;}
+
+/* ---------- cart drawer and checkout polish ---------- */
+.overlay.show{backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);}
+.drawer{box-shadow:-40px 0 70px -40px rgba(0,0,0,.55);}
+.line-item{transition:background .25s var(--ease); border-radius:8px;}
+.line-item:hover{background:#fbf7ec;}
+.drawer-foot{background:linear-gradient(180deg, #fff, #fbf7ec);}
+.totals-row.grand{font-size:1.1rem; color:var(--green-900);}
+.pay-option{transition:transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s var(--ease);}
+.pay-option:hover{transform:translateY(-1px); box-shadow:0 14px 26px -20px rgba(15,46,33,.55);}
+.pay-option.selected{box-shadow:0 0 0 1px var(--green-700) inset;}
+.bank-badge{animation:cardIn .4s var(--ease) both;}
+.toast.toast-ok{box-shadow:0 18px 34px -20px rgba(15,46,33,.7);}
+.btn-primary{transition:transform .22s var(--ease), box-shadow .22s var(--ease), background .22s;}
+.btn-primary:hover{transform:translateY(-1px);}
+.btn-primary:active{transform:translateY(1px);}
+
+/* ---------- keyframes ---------- */
+@keyframes cardIn{from{opacity:0; transform:translateY(14px) scale(.985);} to{opacity:1; transform:none;}}
+@keyframes cardPop{0%{transform:scale(1);} 38%{transform:scale(1.02);} 100%{transform:scale(1);}}
+@keyframes ringFade{from{opacity:1;} to{opacity:0;}}
+@keyframes countPop{0%{transform:scale(1);} 45%{transform:scale(1.28);} 100%{transform:scale(1);}}
+
+/* ---------- phones ---------- */
+@media (max-width:620px){
+  #productGrid:not(.pdp-grid) .card{animation-duration:.42s; animation-delay:calc(var(--i, 0) * 16ms);}
+  #productGrid:not(.pdp-grid) .card:hover{transform:translateY(-2px);}
+  #productGrid:not(.pdp-grid) .card:hover .thumb img{transform:scale(1.03);}
+  .cat-cards .cat-card::before{opacity:.6;}
+}
+
+/* ---------- motion off: nothing moves, nothing hides ---------- */
+@media (prefers-reduced-motion: reduce){
+  #productGrid:not(.pdp-grid) .card,#productGrid:not(.pdp-grid) .card.just-added,.cat-cards .cat-card,.shelf-row .mini-card,.bank-badge,
+  .cart-count.pop,.fab-count.pop,.hero-stage.hero3d-on .hero-badge{animation:none !important;}
+  #productGrid:not(.pdp-grid) .card,#productGrid:not(.pdp-grid) .card:hover,.shelf-row .mini-card:hover,.pay-option:hover,.btn-primary:hover{transform:none;}
+  #productGrid:not(.pdp-grid) .card:hover .thumb img,#productGrid:not(.pdp-grid) .card:hover .thumb svg,.shelf-row .mini-card:hover .thumb img,
+  .cat-cards .cat-card:hover .cat-ico{transform:none;}
+  #productGrid:not(.pdp-grid) .card.just-added::after{animation:none; opacity:0;}
+}
