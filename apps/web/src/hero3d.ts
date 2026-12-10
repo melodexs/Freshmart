@@ -13,6 +13,7 @@
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { createFrameLoop, createIntro } from "./frame-loop";
 
 export type HeroMode = "animate" | "static";
 export type HeroQuality = "high" | "low";
@@ -335,7 +336,7 @@ export function start(options: StartOptions): void {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (mode === "static") renderer.render(scene, camera);
+    // Static mode is painted by paintOnce(), so a resize must not draw a second frame here.
   };
 
   const pointer = { x: 0, y: 0 };
@@ -346,11 +347,8 @@ export function start(options: StartOptions): void {
   };
 
   let elapsed = 0;
-  let raf = 0;
-  let running = false;
   let visible = true;
   let animate = mode === "animate";
-  const clock = new THREE.Clock();
 
   const paint = (): void => {
     stage.rotation.y = smooth.x * 0.18;
@@ -365,64 +363,58 @@ export function start(options: StartOptions): void {
     renderer.render(scene, camera);
   };
 
-  // A frame budget: the hero is decoration, so it never needs to redraw more often than this.
-  const frameMs = low ? 1000 / 40 : 1000 / 60;
-  let lastFrame = 0;
-  const loop = (): void => {
-    raf = 0;
-    if (!running) return;
-    raf = requestAnimationFrame(loop);
-    const now = performance.now();
-    if (now - lastFrame < frameMs - 1.5) return;
-    lastFrame = now;
-    const dt = Math.min(clock.getDelta(), 0.05);
-    elapsed += dt;
-    smooth.x += (pointer.x - smooth.x) * Math.min(1, dt * 3.2);
-    smooth.y += (pointer.y - smooth.y) * Math.min(1, dt * 3.2);
+  // The entrance and the float share one scheduler: every frame advances both, then draws once.
+  const intro = createIntro(900);
+  const loop = createFrameLoop({
+    request: (callback) => requestAnimationFrame(callback),
+    cancel: (handle) => cancelAnimationFrame(handle),
+    // A frame budget: the hero is decoration, so it never needs to redraw more often than this.
+    frameMs: low ? 1000 / 40 : 1000 / 60,
+    onFrame(deltaMs) {
+      const dt = Math.min(deltaMs / 1000, 0.05);
+      elapsed += dt;
+      if (!intro.done) {
+        const eased = intro.tick(deltaMs);
+        stage.scale.setScalar(0.72 + eased * 0.28);
+        stage.position.y = (1 - eased) * -0.35;
+      }
+      smooth.x += (pointer.x - smooth.x) * Math.min(1, dt * 3.2);
+      smooth.y += (pointer.y - smooth.y) * Math.min(1, dt * 3.2);
+      paint();
+    },
+  });
+
+  /** Draw one frame without starting the loop; used by static mode and by resizes while paused. */
+  const paintOnce = (): void => {
+    if (!intro.done) {
+      const eased = intro.tick(1000);
+      stage.scale.setScalar(0.72 + eased * 0.28);
+      stage.position.y = (1 - eased) * -0.35;
+    }
     paint();
   };
 
   const run = (): void => {
-    if (running || !visible || document.hidden) return;
+    if (!visible || document.hidden) return;
     if (!animate) {
-      paint();
+      paintOnce();
       return;
     }
-    running = true;
-    clock.getDelta();
-    raf = requestAnimationFrame(loop);
+    loop.start();
   };
 
   const stop = (): void => {
-    running = false;
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
+    loop.stop();
   };
 
   resize();
-  stage.scale.setScalar(0.001);
-  const started = performance.now();
-  let disposed = false;
-  const intro = (): void => {
-    if (disposed) return;
-    const t = Math.min(1, (performance.now() - started) / 900);
-    const eased = 1 - (1 - t) ** 3;
-    stage.scale.setScalar(0.72 + eased * 0.28);
-    stage.position.y = (1 - eased) * -0.35;
-    paint();
-    if (t < 1) requestAnimationFrame(intro);
-  };
+  stage.scale.setScalar(0.72);
+  stage.position.y = -0.35;
 
   container.classList.add("hero3d-on");
   stageEl?.classList.add("hero3d-on");
   const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  if (animate) {
-    requestAnimationFrame(intro);
-    if (finePointer) window.addEventListener("pointermove", onPointer, { passive: true });
-  } else {
-    stage.scale.setScalar(1);
-    paint();
-  }
+  if (finePointer && animate) window.addEventListener("pointermove", onPointer, { passive: true });
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -442,7 +434,7 @@ export function start(options: StartOptions): void {
 
   const resizer = new ResizeObserver(() => {
     resize();
-    if (!running) paint();
+    if (!loop.running) paintOnce();
   });
   resizer.observe(container);
 
@@ -467,8 +459,7 @@ export function start(options: StartOptions): void {
   const teardown = (lostContext: boolean): void => {
     if (torn) return;
     torn = true;
-    disposed = true;
-    stop();
+    loop.dispose();
     observer.disconnect();
     resizer.disconnect();
     document.removeEventListener("visibilitychange", onVisibility);
@@ -496,8 +487,8 @@ export function start(options: StartOptions): void {
     setMode(next: HeroMode): void {
       animate = next === "animate";
       if (!animate) {
-        stop();
-        paint();
+        loop.stop();
+        paintOnce();
       } else {
         run();
       }

@@ -8,10 +8,12 @@ what it costs, and what happens when it cannot run.
 | File | Job |
 | --- | --- |
 | `apps/web/src/hero3d.ts` | Builds the scene with Three.js. Procedural geometry and materials, no models or textures to download. |
+| `apps/web/src/frame-loop.ts` | The hero's only animation-frame scheduler, plus the 900 ms entrance. No DOM, no Three.js, so it is unit tested directly. |
 | `apps/web/static/js/hero3d.js` | Built output. Lazy-loaded, homepage only. |
 | `apps/web/static/js/hero-loader.js` | Decides whether to load the scene at all, then loads it once. Plain JS so it can be unit tested. |
 | `apps/web/static/storefront3d.css` | The hero stage, the product-card and category polish, the reduced-motion rules. |
 | `apps/web/tests/hero-loader.test.mjs` | Pins the loader decision. |
+| `apps/web/tests/hero-lifecycle.test.mjs` | Drives the scheduler with a fake clock: one chain, pause, resume, dispose, frame budget. |
 
 ## What decides whether the scene runs
 
@@ -25,9 +27,31 @@ what it costs, and what happens when it cannot run.
 | Otherwise | `animate` |
 
 Quality is `low` on narrow screens or low-core, low-memory devices: fewer segments, no shadow
-maps, a lower pixel-ratio cap, and two fewer items. The scene renders at most 1.75 device pixels
-per CSS pixel, pauses when the hero leaves the viewport or the tab is hidden, and stops entirely if
-the WebGL context is lost.
+maps, a lower pixel-ratio cap, and two fewer items. The scene renders at most 1.6 device pixels
+per CSS pixel (1.15 on the low tier), pauses when the hero leaves the viewport or the tab is hidden,
+and stops entirely if the WebGL context is lost.
+
+## One frame scheduler
+
+The entrance and the float are two things that want to draw, but they are one animation. Both are
+driven by `createFrameLoop` in `apps/web/src/frame-loop.ts`:
+
+- **One chain.** The loop holds at most one pending `requestAnimationFrame`. A start while it is
+  already running is ignored, so repeated starts, a resume from the visibility handler and a resume
+  from the intersection observer cannot stack up a second chain.
+- **One paint per frame.** `onFrame` advances the entrance (until it is done), the pointer easing
+  and the produce motion, then calls `paint()` once. The entrance no longer schedules its own frames
+  and cannot paint twice in the same frame.
+- **The entrance follows the loop.** `createIntro(900)` advances only when the loop hands it a
+  delta, so leaving the hero mid-entrance freezes it where it is, and coming back continues from
+  there instead of restarting or snapping to the end. The 900 ms ease-out is unchanged.
+- **Parking.** Leaving the viewport (`IntersectionObserver`) or hiding the tab (`visibilitychange`)
+  calls `stop()`, which cancels the pending frame. Coming back calls `run()`, which starts the same
+  chain again.
+- **Reduced motion** never starts the loop at all: `run()` paints one frame through `paintOnce()`
+  and returns.
+- **Teardown** calls `loop.dispose()`, which cancels the pending frame and refuses later starts, and
+  the whole teardown is guarded so a second call (or a lost context after a dispose) does nothing.
 
 ## Why the photo cards are still in the markup
 
