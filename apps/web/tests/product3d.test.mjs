@@ -226,6 +226,55 @@ test("cards get a budget, and a device that cannot afford 3D gets none", () => {
   assert.ok(phone > 0 && phone < desktop, `a phone holds fewer models than a desktop, got ${phone}`);
 });
 
+test("scrolling to the end of the catalogue still finds a free model slot", () => {
+  const budget = 12;
+  const staged = Array.from({ length: 12 }, (_, i) => `p${i + 1}`);
+  // the first twelve cards scrolled away, four new ones arrived
+  const plan = policy.planCards(staged, ["p13", "p14", "p15", "p16"], budget);
+  assert.deepEqual(plan.evict, staged, "the twelve cards that left give their slots back");
+  assert.deepEqual(plan.fill, ["p13", "p14", "p15", "p16"], "and the new cards take them");
+});
+
+test("the cards filling the screen are served before the sliver at the top edge", () => {
+  // a 1000px viewport over a grid that is barely taller: every card intersects, only some are looked at
+  const coverage = new Map([
+    ["p1", 0.02], ["p2", 0.02], ["p7", 0.5], ["p8", 1], ["p13", 1], ["p14", 0.75], ["p25", 0.01],
+  ]);
+  const ranked = policy.rankCards(["p1", "p2", "p7", "p8", "p13", "p14", "p25"], coverage);
+  assert.deepEqual(ranked, ["p8", "p13", "p14", "p7", "p1", "p2", "p25"], "most visible first, catalogue order on ties");
+  assert.equal(policy.rankCards(["p3", "p4"], new Map())[0], "p3", "a card never observed keeps catalogue order");
+});
+
+test("cards on screen are served before cards that are only near the viewport", () => {
+  const budget = 3;
+  const priority = ["p20", "p21", "p22", "p1", "p2", "p3"]; // on screen first, then the margin
+  const plan = policy.planCards(["p1", "p2", "p3"], priority, budget);
+  assert.deepEqual(plan.fill, ["p20", "p21", "p22"], "the visible cards take the slots");
+  assert.deepEqual(plan.evict, ["p1", "p2", "p3"], "the cards that scrolled away give them up");
+});
+
+test("a slot is never left empty when the customer keeps scrolling", () => {
+  const budget = 6;
+  let staged = [];
+  for (let page = 0; page < 6; page += 1) {
+    const onScreen = Array.from({ length: 6 }, (_, i) => `p${page * 6 + i + 1}`);
+    const plan = policy.planCards(staged, onScreen, budget);
+    staged = staged.filter((id) => !plan.evict.includes(id)).concat(plan.fill);
+    assert.equal(staged.length, budget, `page ${page}: the grid is full`);
+    assert.deepEqual(staged, onScreen.slice(0, budget), `page ${page}: the models follow the viewport`);
+  }
+});
+
+test("the card under a finger is never torn down, and a settled grid does nothing", () => {
+  const staged = ["p1", "p2", "p3"];
+  const plan = policy.planCards(staged, ["p1", "p2", "p3"], 3);
+  assert.deepEqual(plan, { evict: [], fill: [] }, "nothing moves when nothing changed");
+  const dragging = policy.planCards(staged, ["p4"], 3, "p1");
+  assert.deepEqual(dragging.evict, ["p2", "p3"], "the cards that are not being turned give way");
+  assert.deepEqual(dragging.fill, ["p4"]);
+  assert.ok(!dragging.evict.includes("p1"), "the card under the finger survives");
+});
+
 test("every card shares one renderer instead of opening one per card", () => {
   const source = readFileSync(new URL("../src/product3d.ts", import.meta.url), "utf8");
   const cardSection = source.slice(source.indexOf("export function mountCatalogueCards"));

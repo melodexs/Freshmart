@@ -21,7 +21,7 @@ import {
   zoomFromPinch,
   zoomFromWheel,
 } from "./product3d-math";
-import { cardBudget, cardFrame } from "./product3d-policy";
+import { cardBudget, cardFrame, planCards, rankCards } from "./product3d-policy";
 
 export interface Product3DItem {
   product: string;
@@ -654,6 +654,8 @@ export interface CatalogueHandle {
   turn(productId: string, yawDelta: number, pitchDelta?: number): boolean;
   /** The live angle of a card's model, for tests and debugging. */
   state(productId: string): { yaw: number; pitch: number; zoom: number; ready: boolean } | null;
+  /** Which cards hold a model and which are asking for one, for tests and debugging. */
+  slots(): { staged: string[]; wanted: string[]; onScreen: string[]; budget: number; pumps: number };
 }
 
 interface CardStage {
@@ -833,6 +835,9 @@ export function mountCatalogueCards(grid: HTMLElement, items: Product3DItem[]): 
   };
 
   const wanted = new Set<string>();
+  const coverage = new Map<string, number>();
+  let lastOnScreen: string[] = [];
+  let pumps = 0;
 
   const activate = (card: HTMLElement): boolean => {
     const productId = card.getAttribute("data-product-id") ?? "";
@@ -867,22 +872,23 @@ export function mountCatalogueCards(grid: HTMLElement, items: Product3DItem[]): 
     return true;
   };
 
-  /** Fill the free slots with the cards that want one, oldest request first. */
+  /** Fill the free slots with the cards that want one, and take back the slots of cards that left. */
   const pump = (): void => {
     if (disposed) return;
-    for (const productId of [...wanted]) {
-      if (order.length >= budget) break;
-      if (stages.has(productId)) continue;
+    // The browser says how much of each card is visible; the cards filling the screen are served first.
+    const asking: string[] = [];
+    for (const card of cards) {
+      const productId = card.getAttribute("data-product-id") ?? "";
+      if (wanted.has(productId)) asking.push(productId);
+    }
+    const priority = rankCards(asking, coverage);
+    lastOnScreen = priority.filter((productId) => (coverage.get(productId) ?? 0) > 0);
+    pumps += 1;
+    const plan = planCards(order, priority, budget, dragProduct || undefined);
+    for (const productId of plan.evict) detachCard(productId);
+    for (const productId of plan.fill) {
       const card = grid.querySelector<HTMLElement>('.card[data-product-id="' + productId + '"]');
       if (card) activate(card);
-    }
-    // Anything off screen beyond the cap gives its slot back, so a long scroll never piles up.
-    if (order.length >= budget) {
-      for (const productId of [...order]) {
-        if (order.length < budget) break;
-        const stage = stages.get(productId);
-        if (stage && !stage.visible && !wanted.has(productId)) detachCard(productId);
-      }
     }
     requestRender();
   };
@@ -990,25 +996,35 @@ export function mountCatalogueCards(grid: HTMLElement, items: Product3DItem[]): 
     card.addEventListener("dragstart", onDragStart);
   }
 
-  const observer = new IntersectionObserver(
+  // Two bands, both computed by the browser: the wide one says which cards may hold a model at all,
+  // the tight one says which are really on screen, and those are served first.
+  const nearObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        const card = entry.target as HTMLElement;
-        const productId = card.getAttribute("data-product-id") ?? "";
-        const stage = stages.get(productId);
-        if (entry.isIntersecting) {
-          wanted.add(productId);
-          if (stage) stage.visible = true;
-        } else {
-          wanted.delete(productId);
-          if (stage) stage.visible = false;
-        }
+        const productId = (entry.target as HTMLElement).getAttribute("data-product-id") ?? "";
+        if (entry.isIntersecting) wanted.add(productId);
+        else wanted.delete(productId);
       }
       pump();
     },
     { rootMargin: "320px 0px" }
   );
-  for (const card of cards) observer.observe(card);
+  const screenObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const productId = (entry.target as HTMLElement).getAttribute("data-product-id") ?? "";
+        const stage = stages.get(productId);
+        coverage.set(productId, entry.isIntersecting ? entry.intersectionRatio : 0);
+        if (stage) stage.visible = entry.isIntersecting;
+      }
+      pump();
+    },
+    { threshold: [0, 0.25, 0.5, 0.75, 1] }
+  );
+  for (const card of cards) {
+    nearObserver.observe(card);
+    screenObserver.observe(card);
+  }
 
   const onScroll = (): void => {
     pump();
@@ -1036,7 +1052,8 @@ export function mountCatalogueCards(grid: HTMLElement, items: Product3DItem[]): 
     dispose(): void {
       if (disposed) return;
       disposed = true;
-      observer.disconnect();
+      nearObserver.disconnect();
+      screenObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -1060,6 +1077,7 @@ export function mountCatalogueCards(grid: HTMLElement, items: Product3DItem[]): 
       const stage = stages.get(productId);
       return stage ? { ...stage.state, ready: stage.ready } : null;
     },
+    slots: () => ({ staged: [...order], wanted: [...wanted], onScreen: lastOnScreen, budget, pumps }),
     isBusy: () => frame !== null,
     turn(productId: string, yawDelta: number, pitchDelta = 0): boolean {
       const stage = stages.get(productId);

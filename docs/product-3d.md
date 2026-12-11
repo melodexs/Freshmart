@@ -105,7 +105,12 @@ twenty-eight WebGL contexts:
   (`cardFrame()` in `src/product3d-policy.ts`). The overlay takes no pointer events at all.
 - **A budget per device.** `cardBudget()` gives a desktop up to twelve cards with a live model, a
   phone or tablet six, and a device with 2 GB of memory, Save-Data, a 2G connection or no WebGL none
-  at all. Cards beyond the budget keep their photographs and pick up a model as they scroll in.
+  at all. The slots go to the cards the customer is looking at: two IntersectionObservers report which
+  cards are near the viewport and how much of each one is visible, `rankCards()` orders them by that
+  share, and `planCards()` decides the evictions before the fills. Deciding the fills first leaves the
+  freed slot empty until some other event happens to come along, which is how a customer scrolling to
+  the end of the catalogue ends up looking at photographs; a card that scrolled away always gives its
+  slot back, and the card under a finger is never torn down.
 - **Frames on demand.** There is no animation loop on the catalogue. A frame is drawn when a model
   arrives, when a card is turned, on scroll, and on resize; an idle catalogue draws nothing.
 - **The drag is the card's, not the canvas's.** A pointer down on a card is followed on the window, so
@@ -142,8 +147,10 @@ and its test data:
   page is usable, not before.
 - A catalogue page holds **two** WebGL contexts at most: the card overlay and the homepage shelf. The
   viewer opens a third only while it is on screen, and releases it when it closes.
-- Twelve cards hold a live model on a 1440 × 1000 desktop and six on a 390 × 844 phone; the rest keep
-  their photographs and take a slot as they scroll in.
+- Twelve cards hold a live model on a 1440 × 1000 desktop and six on a 390, 430 or 768px viewport; the
+  rest keep their photographs and take a slot as they scroll in. A sweep of the whole catalogue in
+  headless Chrome at 1440px put a model on all 28 cards at some point and kept 12 live at every scroll
+  position, with two WebGL contexts in the page throughout.
 - An idle catalogue schedules no frames. Closing the viewer stops its loop (0 draw calls measured
   after close).
 - Models are cached in an LRU of six parsed scenes and cloned per surface, so geometry and materials

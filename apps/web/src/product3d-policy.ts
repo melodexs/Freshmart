@@ -115,3 +115,43 @@ export function cardFrame(
   if (height < minimum || width < minimum) return null;
   return { x: Math.round(left), y: Math.round(viewport.height - Math.round(bottom)), width, height };
 }
+
+export interface CardSlotPlan {
+  /** Cards that give their slot back, oldest first. */
+  evict: string[];
+  /** Cards that take a free slot, in the order they were asked for. */
+  fill: string[];
+}
+
+/**
+ * Decide which cards hold a live model. The catalogue can show twenty-eight cards and a phone may only
+ * afford six models, so the slots go to the cards that are asking for one, best first: `priority` is
+ * ordered, on-screen cards ahead of cards that are merely near the viewport.
+ *
+ * Eviction is decided before filling, and a card that is not in the wanted set loses its slot: deciding
+ * this the other way round leaves the freed slot empty until some other event comes along, which is how
+ * a customer who scrolls to the end of the catalogue ends up looking at photographs. `keep` is the card
+ * a finger is turning, which must not be torn down mid-drag.
+ */
+export function planCards(order: string[], priority: string[], budget: number, keep?: string): CardSlotPlan {
+  const target = priority.slice(0, Math.max(0, budget));
+  if (keep && order.includes(keep) && !target.includes(keep)) target.push(keep);
+  const wanted = new Set(target);
+  const evict = order.filter((id) => !wanted.has(id));
+  const kept = order.filter((id) => wanted.has(id));
+  const fill = target.filter((id) => !kept.includes(id));
+  return { evict, fill };
+}
+
+/**
+ * Order the cards that want a model, the one filling the most of the screen first. `coverage` is the
+ * share of a card that is visible, as the browser's IntersectionObserver reports it: on a page where the
+ * whole grid fits in the viewport every card intersects it, and only the coverage tells the card the
+ * customer is looking at from the sliver at the top edge. Ties keep catalogue order.
+ */
+export function rankCards(ids: string[], coverage: Map<string, number>): string[] {
+  return ids
+    .map((id, index) => ({ id, index, share: coverage.get(id) ?? 0 }))
+    .sort((a, b) => b.share - a.share || a.index - b.index)
+    .map((entry) => entry.id);
+}

@@ -18,6 +18,10 @@
   through turning a card, so a turn stopped after one step; the photograph behind a model no longer
   starts one. A disposed viewer's canvas is replaced, because a lost context cannot be revived on the
   same element.
+- Fixed while testing: the slots used to be filled before the cards that scrolled away gave theirs
+  back, so a customer who scrolled past the first rows found photographs at the bottom of the
+  catalogue. The cards are now ranked by how much of each one is visible (two intersection bands,
+  `rankCards()`) and the evictions are decided before the fills (`planCards()`).
 - Tests: `apps/web/tests/product3d.test.mjs` (23) now checks that the manifest covers the catalogue
   exactly, that each product has a distinct model, that only the branded products are neutral, that a
   card's model is drawn inside that card in the canvas's bottom-up coordinates, that a card under the
