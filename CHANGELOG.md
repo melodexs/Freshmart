@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-10 — The 3D models move onto the product cards, and the whole catalogue has one
+
+- Every one of the 28 catalogue products now has its own real `.glb` model, and the model is drawn on
+  the product card itself rather than only behind a badge: a customer turns it in place, on desktop
+  with a drag and on a phone with a finger, and two fingers pinch to zoom. A tap still opens the
+  product, and the Add to cart button is never in the way.
+- Twenty-eight cards do not mean twenty-eight renderers. One renderer draws every card into its own
+  viewport and scissor rectangle on a single overlay canvas, twelve cards at a time on a desktop and
+  six on a phone, with a device that is saving data, on 2G, short of memory or without WebGL keeping
+  its photographs. There is no animation loop on the catalogue: frames are drawn when a card is
+  turned, scrolled, resized or finished loading, so an idle grid costs nothing.
+- Six products are sold under someone else's brand (Indomie, Peak Milk, Coca-Cola, Climax, Pepsi,
+  Dudu). Their models are generic packs of the right type, the manifest marks them `neutral`, the
+  viewer says so in as many words, and no logo, brand name or invented variant appears anywhere.
+- Fixed while testing: the browser's own image drag used to swallow the pointer moves half way
+  through turning a card, so a turn stopped after one step; the photograph behind a model no longer
+  starts one. A disposed viewer's canvas is replaced, because a lost context cannot be revived on the
+  same element.
+- Fixed while testing: the slots used to be filled before the cards that scrolled away gave theirs
+  back, so a customer who scrolled past the first rows found photographs at the bottom of the
+  catalogue. The cards are now ranked by how much of each one is visible (two intersection bands,
+  `rankCards()`) and the evictions are decided before the fills (`planCards()`).
+- Tests: `apps/web/tests/product3d.test.mjs` (23) now checks that the manifest covers the catalogue
+  exactly, that each product has a distinct model, that only the branded products are neutral, that a
+  card's model is drawn inside that card in the canvas's bottom-up coordinates, that a card under the
+  sticky header is clipped rather than moved, that the device budget refuses 3D where it cannot be
+  afforded, and that the cards share one renderer.
+
+## 2026-12-10 — Real 3D products across the storefront
+
+- Twelve catalogue products now have real, interactive `.glb` models: a rice sack, a beans sack, a
+  milk sachet, a water bottle, a yoghurt tub, tomatoes, onions, a dish soap bottle, a toilet roll, a
+  detergent sachet, a bread loaf and a body spray, across six categories. Everything else keeps its
+  photograph, and a product without a model never shows one.
+- Every model is original geometry authored in `apps/web/scripts/build-product-models.mjs`, so there
+  is no third-party asset and no licence to attribute, and no brand artwork or invented brand name is
+  used. `apps/web/static/models/catalogue.json` maps product id to model, with the product name and
+  category stored beside it so a wrong association fails the tests.
+- A customer can turn a product through a full circle, tilt it, pinch or scroll to zoom, reset the
+  view, and add it to the cart from the same panel; the viewer shows the product's real name, price
+  and availability and reuses the existing cart. Cards get a 3D badge, and the homepage shows a shelf
+  of four products, one per category, in one canvas.
+- Three.js stays out of the first paint: 54,766 B of JavaScript before the load event, the engine
+  requested afterwards, models one at a time on demand, at most two WebGL contexts, no frame loop
+  once a viewer closes, and photographs for Save-Data, 2G, no-WebGL and reduced-motion visitors.
+- Tests: `apps/web/tests/product3d.test.mjs` (17) covers the interaction maths, the device policy,
+  the manifest against the API catalogue, and the glTF header and size of every shipped model.
+
 ## 2026-12-06 — Customers confirm a cancellation in a Freshmart dialog
 
 - The customer's Cancel order button no longer uses HTMX's `hx-confirm`, which called the
