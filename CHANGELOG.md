@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-11 — Two duplicate homepage sections removed
+
+- The homepage no longer shows the Best sellers and New arrivals shelves. Their headings, the
+  horizontal product rows and the section itself are gone; the products, prices, stock and photos
+  they displayed are untouched and every one of them still appears in All products.
+- The homepage no longer shows the category-chip strip above the hero. It repeated the seven
+  categories that the Shop by category cards already offer, and those cards still filter the
+  catalogue exactly as before. The chips were only ever rendered on the homepage, so nothing else
+  loses them, and the out-of-band copy that re-rendered them after a filter change went with them.
+  The hidden `activeCat` field stays, so a search or sort keeps the chosen category.
+- No other section changed: header, search and sorting, hero, phrase strip, service strip, Shop by
+  category, All products, Why shop with OGS, FAQ, Get in touch, footer columns, newsletter and the
+  copyright line are as they were. No product, category, price, stock, order, cart, checkout or
+  payment code was touched, and no data was migrated or reseeded.
+- Tests: the two shelf-presentation tests now assert the shelves stay off the homepage even when
+  shelf data exists (the shelf query itself is still covered), the category-card test no longer
+  slices up to the removed section, and a new test checks the chip strip is gone while the seven
+  category cards and the search/sort controls remain.
+
 ## 2026-12-06 — Customers confirm a cancellation in a Freshmart dialog
 
 - The customer's Cancel order button no longer uses HTMX's `hx-confirm`, which called the

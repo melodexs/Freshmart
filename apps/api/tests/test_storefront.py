@@ -49,9 +49,27 @@ def test_home_nav_has_every_link_the_brief_asks_for(client):
     assert 'type="search"' in h and 'id="cartCount"' in h
 
 
+def test_offers_link_points_at_a_destination_that_still_exists(client):
+    h = client.get("/").text
+    assert 'href="/#offers"' not in h, "the shelves section it pointed at was removed"
+    assert 'href="/#catalog">Offers</a>' in h
+    # every other nav destination still resolves to a real element on the page
+    for anchor_id in ("catalog", "categories", "about", "contact"):
+        assert f'id="{anchor_id}"' in h
+
+
+def test_the_home_page_has_no_category_chip_strip(client):
+    h = client.get("/").text
+    assert 'id="catNav"' not in h, "the duplicate category-chip strip was removed from the homepage"
+    # Filtering now runs from the Shop by category cards and the search panel, not from chips.
+    assert h.count('class="cat-card"') == 7
+    assert "hx-vals='{\"cat\": &#34;Foodstuff&#34;}'" in h
+    assert 'id="activeCat"' in h and 'id="sortSelect"' in h and 'id="searchInput"' in h
+
+
 def test_category_cards_come_from_real_stock_and_never_link_to_empty_shelves(client):
     h = client.get("/").text
-    block = h[h.index('id="categories"') : h.index('id="offers"')]
+    block = h[h.index('id="categories"') : h.index('id="catalog"')]
     names = re.findall(r"<strong>([^<]+)</strong><small>(\d+) product", block)
     assert len(names) == 7 and all(int(n) >= 1 for _, n in names)
     assert ("Foodstuff", "6") in names
@@ -74,14 +92,14 @@ def test_a_new_category_in_the_admin_makes_a_new_card(client):
     assert "Meat &amp; Fish" in client.get("/").text
 
 
-def test_empty_shelves_are_not_shown(client):
+def test_the_home_page_shows_no_product_shelves(client):
     h = client.get("/").text
     assert "Best sellers" not in h and "Special offers" not in h, (
-        "nothing has sold or been discounted yet"
+        "the shelves were removed from the homepage"
     )
 
 
-def test_shelves_appear_once_there_is_real_data(client):
+def test_shelves_stay_off_the_home_page_even_once_there_is_real_data(client):
     edit(
         "p3",
         comparePrices=[900]
@@ -100,7 +118,9 @@ def test_shelves_appear_once_there_is_real_data(client):
         },
     )
     h = client.get("/").text
-    assert "Best sellers" in h and "Special offers" in h and "New arrivals" in h
+    # The shelf data still exists for the catalogue, but the homepage no longer renders shelves.
+    assert "Best sellers" not in h and "Special offers" not in h and "New arrivals" not in h
+    assert run(__import__("app.catalogue", fromlist=["catalogue"]).shelf(section="best"))
 
 
 def test_the_home_page_never_invents_reviews_and_the_newsletter_is_real(client):
