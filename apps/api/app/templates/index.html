@@ -39,11 +39,6 @@
       </div>
     </details>
   </div></div></div>
-  <nav class="cats"><div class="wrap" id="catNav">
-    {% for c in categories %}
-    <button type="button" class="{{ 'active' if c == active }}" hx-get="/ui/products" hx-vals='{"cat": {{ c|tojson|forceescape }}}' hx-include="#filters" hx-target="#catalog">{{ c }}</button>
-    {% endfor %}
-  </div></nav>
 </header>
 
 <div class="hero" id="top">
@@ -90,21 +85,6 @@
     </button>
     {% endfor %}
   </div>
-</section>
-
-<section class="wrap shelves reveal" id="offers" aria-label="Featured shelves">
-  {% for sh in shelves %}{% if sh["items"] %}
-  <div class="shelf-block">
-    <div class="section-title"><h2>{{ sh.title }}</h2><button type="button" class="btn-link" hx-get="/ui/products" hx-vals='{"section": "{{ sh.key }}"}' hx-target="#catalog" data-scroll="#catalog">See all</button></div>
-    <div class="shelf-row">
-      {% for p in sh["items"] %}
-      <a class="mini-card" href="/product/{{ p.id }}"><div class="thumb"{% if p.id|frame_colour %} style="--frame:{{ p.id|frame_colour }}"{% endif %}>{{ p|product_art }}</div>
-        <span class="mini-name">{{ p.name }}</span>
-        <span class="mini-price">{{ p.options[0].price|naira }}{% if discount(p, 0) %} <s>{{ p.comparePrices[0]|naira }}</s>{% endif %}</span></a>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}{% endfor %}
 </section>
 
 {% if whatsapp %}
