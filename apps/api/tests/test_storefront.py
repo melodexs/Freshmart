@@ -49,6 +49,15 @@ def test_home_nav_has_every_link_the_brief_asks_for(client):
     assert 'type="search"' in h and 'id="cartCount"' in h
 
 
+def test_offers_link_points_at_a_destination_that_still_exists(client):
+    h = client.get("/").text
+    assert 'href="/#offers"' not in h, "the shelves section it pointed at was removed"
+    assert 'href="/#catalog">Offers</a>' in h
+    # every other nav destination still resolves to a real element on the page
+    for anchor_id in ("catalog", "categories", "about", "contact"):
+        assert f'id="{anchor_id}"' in h
+
+
 def test_the_home_page_has_no_category_chip_strip(client):
     h = client.get("/").text
     assert 'id="catNav"' not in h, "the duplicate category-chip strip was removed from the homepage"
