@@ -279,6 +279,7 @@ async def product_page(request: Request, product_id: str):
         related=await catalogue.related(p),
         discount=catalogue.discount_percent,
         in_stock=catalogue.in_stock(p),
+        packs=catalogue.packs(p),
         fav_ids=fav_ids,
         on=p["id"] in fav_ids,
         pid=p["id"],

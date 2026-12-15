@@ -32,6 +32,8 @@ router = APIRouter(dependencies=[Depends(auth.require_active_staff)])
 
 MAX_PRICE = 10_000_000
 MAX_OPTIONS = 12
+# The packaging a drink can come in. Anything else is a typo, not a variant.
+PACKS = ("Bottle", "Plastic", "Can")
 LOW_STOCK = 5
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
@@ -88,7 +90,22 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
         was_n = None if was in (None, "", 0) else clean_int(was, 1, MAX_PRICE)
         if was not in (None, "", 0) and (was_n is None or was_n <= price):
             return None, f"The old price for {label} must be higher than its current price."
-        options.append({"label": label, "price": price})
+        option = {"label": label, "price": price}
+        pack = clean_text(o.get("pack"), 20)
+        if pack and pack not in PACKS:
+            return None, f"Packaging for {label} must be Bottle, Plastic or Can, or left empty."
+        if pack:
+            option["pack"] = pack
+        option_image = clean_text(o.get("image"), 300)
+        if option_image and not (
+            MEDIA_RE.fullmatch(option_image)
+            or option_image.startswith("/static/products/")
+            or option_image.startswith("https://")
+        ):
+            return None, f"The photo for {label} must be an uploaded photo or an https link."
+        if option_image:
+            option["image"] = option_image
+        options.append(option)
         compare.append(was_n)
     stock_raw = b.get("stock")
     stock = None if stock_raw in (None, "") else clean_int(stock_raw, 0, 1_000_000)

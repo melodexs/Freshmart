@@ -30,6 +30,20 @@ async def categories() -> list[str]:
     return list(dict.fromkeys(p["cat"] for p in await db.list_products()))
 
 
+def packs(product: dict) -> list[str]:
+    """The packaging this product really comes in, in the order the shop lists it.
+
+    Read from the options themselves, so a brand that only sells plastic shows only plastic.
+    Products with no packaging on any option return an empty list and keep the plain selector.
+    """
+    seen: list[str] = []
+    for option in product.get("options") or []:
+        pack = option.get("pack")
+        if pack and pack not in seen:
+            seen.append(pack)
+    return seen
+
+
 async def find_option(product_id, option_index):
     """Same contract as products.find_option, but against the live catalogue.
 

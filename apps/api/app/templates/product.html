@@ -17,19 +17,30 @@
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Shop</a> <span aria-hidden="true">›</span> <a href="/?cat={{ p.cat|urlencode }}">{{ p.cat }}</a> <span aria-hidden="true">›</span> <span>{{ p.name }}</span></nav>
   <div class="grid pdp-grid" id="productGrid">
     <div class="card pdp-card" data-product-id="{{ p.id }}" data-cat="{{ p.cat }}">
-      <div class="pdp-media"><div class="thumb"{% if p.id|frame_colour %} style="--frame:{{ p.id|frame_colour }}"{% endif %}>{{ p|product_art }}</div></div>
+      <div class="pdp-media" id="pdpMedia" data-base-photo="{{ (p|photo_for) or '' }}"><div class="thumb"{% if p.id|frame_colour %} style="--frame:{{ p.id|frame_colour }}"{% endif %}>{{ p|product_art }}</div></div>
       <div class="pdp-info">
         <div class="pdp-top"><span class="pill-cat">{{ p.cat }}</span>
           <span id="favSlot">{% include "partials/fav_button.html" with context %}</span></div>
         <h1>{{ p.name }}</h1>
         {% if p.description %}<p class="pdp-desc">{{ p.description }}</p>{% endif %}
+        {% if packs %}
+          <div class="pack-pick">
+            <span class="pdp-label" id="packLabel">Packaging</span>
+            <div class="pack-select" role="radiogroup" aria-labelledby="packLabel" data-pack-group>
+              {% for pk in packs %}
+              <button type="button" class="pack-chip" role="radio" aria-checked="{{ 'true' if loop.first else 'false' }}" data-pack="{{ pk }}">{{ pk }}</button>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
         {% if p.options|length > 1 %}
-          <label class="pdp-label" for="sizeSel">Size</label>
-          <select id="sizeSel" class="opt-select" aria-label="Choose size for {{ p.name }}">
-            {% for o in p.options %}<option value="{{ loop.index0 }}" data-price="{{ o.price }}">{{ o.label }}</option>{% endfor %}
+          <label class="pdp-label" for="sizeSel">{% if packs %}Pack size{% else %}Size{% endif %}</label>
+          <select id="sizeSel" class="opt-select" aria-label="Choose size for {{ p.name }}"{% if packs %} data-pack-select{% endif %}>
+            {% for o in p.options %}<option value="{{ loop.index0 }}" data-price="{{ o.price }}" data-pack="{{ o.pack or '' }}" data-image="{{ o.image or '' }}">{{ o.label }}</option>{% endfor %}
           </select>
+          <div class="unit" id="pdpUnit" hidden>{{ p.options[0].label }}</div>
         {% else %}
-          <div class="unit">{{ p.options[0].label }}</div>
+          <div class="unit" id="pdpUnit">{{ p.options[0].label }}</div>
         {% endif %}
         <div class="row pdp-price-row">
           <div class="price">{{ p.options[0].price|naira }}</div>
@@ -100,4 +111,5 @@
 {% include "partials/modals.html" %}
 <script src="/static/js/reviews.js" defer></script>
 <script id="app-config" type="application/json">{{ {"deliveryFee": delivery_fee, "freeDeliveryUpTo": free_delivery_up_to, "areas": areas, "bank": bank, "monnifyReady": monnify_ready}|tojson }}</script>
+<script src="/static/js/variants.js" defer></script>
 {% endblock %}

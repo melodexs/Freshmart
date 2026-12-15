@@ -155,10 +155,10 @@ PRODUCTS: list[dict] = [
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
         "options": [
-            {"label": "1 plastic", "price": 450},
-            {"label": "6 plastics", "price": 2400},
-            {"label": "12 plastics", "price": 4700},
-            {"label": "24 plastics", "price": 9200},
+            {"label": "1 plastic", "pack": "Plastic", "price": 450},
+            {"label": "6 plastics", "pack": "Plastic", "price": 2400},
+            {"label": "12 plastics", "pack": "Plastic", "price": 4700},
+            {"label": "24 plastics", "pack": "Plastic", "price": 9200},
         ],
     },
     {
@@ -293,10 +293,10 @@ PRODUCTS: list[dict] = [
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
         "options": [
-            {"label": "1 plastic", "price": 450},
-            {"label": "6 plastics", "price": 2400},
-            {"label": "12 plastics", "price": 4700},
-            {"label": "24 plastics", "price": 9200},
+            {"label": "1 plastic", "pack": "Plastic", "price": 450},
+            {"label": "6 plastics", "pack": "Plastic", "price": 2400},
+            {"label": "12 plastics", "pack": "Plastic", "price": 4700},
+            {"label": "24 plastics", "pack": "Plastic", "price": 9200},
         ],
     },
     {
@@ -305,10 +305,10 @@ PRODUCTS: list[dict] = [
         "cat": "Drinks & Dairy",
         "emoji": "🍺",
         "options": [
-            {"label": "1 bottle", "price": 500},
-            {"label": "6 bottles", "price": 2800},
-            {"label": "12 bottles", "price": 5500},
-            {"label": "24 bottles", "price": 10800},
+            {"label": "1 bottle", "pack": "Bottle", "price": 500},
+            {"label": "6 bottles", "pack": "Bottle", "price": 2800},
+            {"label": "12 bottles", "pack": "Bottle", "price": 5500},
+            {"label": "24 bottles", "pack": "Bottle", "price": 10800},
         ],
     },
     {

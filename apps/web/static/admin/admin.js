@@ -435,7 +435,7 @@ async function products(root) {
     const rows = d.products.filter((p) => p.name.toLowerCase().includes(filter) || p.cat.toLowerCase().includes(filter)).map((p) =>
       h("tr", {}, h("td", {}, h("div", { style: "display:flex;gap:10px;align-items:center" }, p.image ? h("img", { class: "thumb", src: p.image, alt: "", loading: "lazy" }) : h("span", { class: "thumb", text: p.emoji || "🛒" }), h("div", {}, h("strong", { text: p.name }), h("div", { class: "muted", text: p.id })))),
         h("td", { text: p.cat }),
-        h("td", {}, p.options.map((o, i) => h("div", { text: `${o.label}: ${naira(o.price)}${p.comparePrices[i] ? " (was " + naira(p.comparePrices[i]) + ")" : ""}` }))),
+        h("td", {}, p.options.map((o, i) => h("div", { text: `${o.pack ? o.pack + " · " : ""}${o.label}: ${naira(o.price)}${p.comparePrices[i] ? " (was " + naira(p.comparePrices[i]) + ")" : ""}` }))),
         h("td", {}, p.stock == null ? h("span", { class: "muted", text: "Not tracked" }) : h("span", { class: "pill " + (p.stock === 0 ? "bad" : p.stock <= 5 ? "warn" : "ok"), text: p.stock + " in stock" })),
         h("td", {}, h("span", { class: "pill " + (p.active ? "ok" : ""), text: p.active ? "Shown" : "Hidden" }), p.featured ? h("span", { class: "pill warn", text: "Featured" }) : null),
         h("td", {}, h("button", { class: "btn sm", onclick: () => editor(p, refresh), text: "Edit" }))));
@@ -451,12 +451,34 @@ async function products(root) {
 function editor(p, done) {
   const isNew = !p;
   const f = { id: p?.id || "", name: p?.name || "", cat: p?.cat || "", sub: p?.sub || "", brand: p?.brand || "", emoji: p?.emoji || "", description: p?.description || "", image: p?.image || "", stock: p?.stock ?? "", active: p ? p.active : true, featured: p?.featured || false };
-  const opts = (p?.options || [{ label: "", price: "" }]).map((o, i) => ({ label: o.label, price: o.price, was: p?.comparePrices?.[i] || "" }));
+  const opts = (p?.options || [{ label: "", price: "" }]).map((o, i) => ({ label: o.label, price: o.price, was: p?.comparePrices?.[i] || "", pack: o.pack || "", image: o.image || "" }));
   const optBox = h("div");
+  const optFile = (o) => {
+    const input = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const fd = new FormData(); fd.append("file", file);
+        let res; try { res = await fetch(API + "/images", { method: "POST", credentials: "same-origin", body: fd }); } catch { throw new Error("Cannot reach the store. Check your connection."); }
+        let data = {}; try { data = await res.json(); } catch { /* empty */ }
+        if (res.status === 401 || res.status === 403) { showLogin(); throw new Error("Please sign in again."); }
+        if (!res.ok) throw new Error(data.error || "That photo could not be uploaded.");
+        o.image = data.url; drawOpts();
+      } catch (err) { msg.textContent = err.message; }
+      e.target.value = "";
+    } });
+    return input;
+  };
   const drawOpts = () => optBox.replaceChildren(...opts.map((o, i) => h("div", { class: "optrow" },
-    h("input", { placeholder: "Size, e.g. 5 cups", value: o.label, "aria-label": "Size label", oninput: (e) => (o.label = e.target.value) }),
+    h("input", { placeholder: "Size, e.g. 1 bottle", value: o.label, "aria-label": "Size label", oninput: (e) => (o.label = e.target.value) }),
+    h("select", { "aria-label": "Packaging", onchange: (e) => (o.pack = e.target.value) },
+      ["", "Bottle", "Plastic", "Can"].map((v) => h("option", { value: v, text: v || "No packaging", selected: (o.pack || "") === v }))),
     h("input", { type: "number", min: "1", placeholder: "Price ₦", value: o.price, "aria-label": "Price in naira", oninput: (e) => (o.price = e.target.value) }),
     h("input", { type: "number", min: "1", placeholder: "Old price ₦", value: o.was, "aria-label": "Old price in naira", oninput: (e) => (o.was = e.target.value) }),
+    h("div", { class: "optphoto" },
+      o.image ? h("img", { class: "photo-preview sm", alt: "Photo for this size", src: o.image }) : h("span", { class: "muted", text: "No photo" }),
+      h("button", { type: "button", class: "btn sm", onclick: () => optFile(o).click(), text: "Photo" }),
+      o.image ? h("button", { type: "button", class: "btn sm danger", "aria-label": "Remove photo for this size", onclick: () => { o.image = ""; drawOpts(); }, text: "✕" }) : null,
+      optFile(o)),
     h("button", { type: "button", class: "btn sm danger", "aria-label": "Remove size", onclick: () => { if (opts.length > 1) { opts.splice(i, 1); drawOpts(); } }, text: "✕" }))));
   drawOpts();
   const field = (label, input) => h("div", {}, h("label", { text: label }), input);
@@ -485,7 +507,7 @@ function editor(p, done) {
       photoMsg, h("p", { class: "muted", text: "JPEG, PNG or WebP, up to 5 MB. It is resized and stored safely for you." }), fileInput));
   const form = h("form", { class: "form", onsubmit: async (e) => {
     e.preventDefault(); msg.textContent = "";
-    const body = { ...f, options: opts.map((o) => ({ label: o.label, price: o.price === "" ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was) })), stock: f.stock === "" ? null : Number(f.stock) };
+    const body = { ...f, options: opts.map((o) => ({ label: o.label, price: o.price === "" ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was), pack: o.pack || "", image: o.image || "" })), stock: f.stock === "" ? null : Number(f.stock) };
     try { await api(isNew ? "/products" : `/products/${encodeURIComponent(p.id)}`, { method: isNew ? "POST" : "PUT", body }); toast(isNew ? "Product added" : "Product saved"); close(); done(); } catch (err) { msg.textContent = err.message; }
   } },
     isNew ? field("Product code (letters, numbers, - and _)", bind("id", { required: true, maxlength: "40" })) : null,
@@ -494,7 +516,7 @@ function editor(p, done) {
     h("div", { class: "row2" }, field("Type / subcategory (optional)", bind("sub", { maxlength: "40", list: "subs", placeholder: "e.g. Rice and grains" })), field("Brand (optional)", bind("brand", { maxlength: "40", list: "brands", placeholder: "Leave empty if unbranded" }))),
     field("Description", h("textarea", { maxlength: "600", oninput: (e) => (f.description = e.target.value), text: f.description })),
     h("div", {}, h("label", { text: "Product photo" }), photoBox),
-    h("div", {}, h("label", { text: "Sizes and prices (old price is optional and shows a discount)" }), optBox, h("button", { type: "button", class: "btn sm", onclick: () => { if (opts.length < 12) { opts.push({ label: "", price: "", was: "" }); drawOpts(); } }, text: "+ Add size" })),
+    h("div", {}, h("label", { text: "Sizes and prices (old price is optional and shows a discount)" }), optBox, h("button", { type: "button", class: "btn sm", onclick: () => { if (opts.length < 12) { opts.push({ label: "", price: "", was: "", pack: "", image: "" }); drawOpts(); } }, text: "+ Add size" })),
     field("Stock (leave empty to not track)", bind("stock", { type: "number", min: "0" })),
     h("div", { class: "checks" },
       h("label", {}, h("input", { type: "checkbox", checked: f.active, onchange: (e) => (f.active = e.target.checked) }), "Show in store"),

@@ -1,0 +1,323 @@
+"""Drink packaging variants: what a drink really comes in, and how a chosen pack survives the cart.
+
+The four supported brands are Coca-Cola, Pepsi, Malt and Desperados. A variant is an existing
+option that names its packaging, so nothing here invents a pack, a price or a photo.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+
+import pytest
+
+
+def run(coro):
+    return asyncio.new_event_loop().run_until_complete(coro)
+
+
+def add_product(**fields):
+    from app import db
+
+    product = {
+        "id": "desperado",
+        "name": "Desperado",
+        "cat": "Drinks & Dairy",
+        "sub": "",
+        "brand": "",
+        "emoji": "",
+        "description": "",
+        "image": "/media/im7c1970b8cfa986a5",
+        "options": [
+            {"label": "Bottle", "price": 1000, "pack": "Bottle"},
+            {"label": "Can", "price": 1200, "pack": "Can", "image": "/media/imcandec15"},
+        ],
+        "comparePrices": [None, None],
+        "stock": None,
+        "active": True,
+        "featured": False,
+        "sort": 99,
+    }
+    product.update(fields)
+    run(db.save_product(product))
+    return product
+
+
+def packs_shown(html: str) -> list[str]:
+    return re.findall(r'class="pack-chip"[^>]*data-pack="([^"]+)"', html)
+
+
+def options_of(html: str) -> list[dict[str, str]]:
+    rows = re.findall(r"<option [^>]*>", html)
+    out = []
+    for row in rows:
+        if "data-price" not in row:
+            continue
+        out.append(
+            {
+                "pack": (re.search(r'data-pack="([^"]*)"', row) or [None, ""])[1],
+                "image": (re.search(r'data-image="([^"]*)"', row) or [None, ""])[1],
+                "price": (re.search(r'data-price="([^"]*)"', row) or [None, ""])[1],
+            }
+        )
+    return out
+
+
+CUSTOMER = {
+    "name": "Ada Obi",
+    "phone": "08011111111",
+    "email": "ada@example.com",
+    "password": "secret123",
+    "passwordConfirm": "secret123",
+}
+
+
+def signed_in(client):
+    client.post("/api/auth/signup", json=CUSTOMER)
+    return client
+
+
+def place(client, items):
+    return client.post(
+        "/api/orders",
+        json={
+            "items": items,
+            "address": "12 Market Rd",
+            "phone": "08022222222",
+            "city": "Otukpo",
+            "payMethod": "delivery",
+        },
+    )
+
+
+def test_coca_cola_and_pepsi_sell_plastic_only_and_malt_bottles_only(client):
+    assert packs_shown(client.get("/product/p13").text) == ["Plastic"]
+    assert packs_shown(client.get("/product/p25").text) == ["Plastic"]
+    assert packs_shown(client.get("/product/p26").text) == ["Bottle"]
+
+
+def test_desperados_shows_both_packagings_it_sells(client):
+    add_product()
+    html = client.get("/product/desperado").text
+    assert packs_shown(html) == ["Bottle", "Can"]
+    # every pack chip is a radio with one of them already chosen
+    group = html[
+        html.index("data-pack-group") : html.index("</div>", html.index("data-pack-group"))
+    ]
+    assert group.count('role="radio"') == 2
+    assert group.count('aria-checked="true"') == 1
+    assert group.count('aria-checked="false"') == 1
+
+
+def test_each_variant_carries_its_own_photo_and_price(client):
+    add_product()
+    opts = options_of(client.get("/product/desperado").text)
+    bottle = next(o for o in opts if o["pack"] == "Bottle")
+    can = next(o for o in opts if o["pack"] == "Can")
+    assert bottle["price"] == "1000" and can["price"] == "1200"
+    assert bottle["image"] == ""  # no approved can/bottle photo of its own yet
+    assert can["image"] == "/media/imcandec15"
+    # the product's own photo is there to fall back on
+    assert 'data-base-photo="/media/im7c1970b8cfa986a5"' in client.get("/product/desperado").text
+
+
+def test_a_drink_without_packaging_keeps_the_plain_size_selector(client):
+    html = client.get("/product/p1").text  # Local Rice, sold in cups
+    assert packs_shown(html) == []
+    assert "data-pack-select" not in html
+    assert "pack-pick" not in html
+
+
+def test_products_that_predate_variants_are_untouched(client):
+    from app import db
+
+    p1 = run(db.get_product("p1"))
+    assert all("pack" not in o for o in p1["options"])
+    assert p1["options"][0]["price"] == 400
+
+
+def test_admin_can_save_packaging_and_a_variant_photo(client, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "fanta",
+        "name": "Fanta",
+        "cat": "Drinks & Dairy",
+        "options": [
+            {"label": "1 plastic", "price": 500, "pack": "Plastic"},
+            {"label": "1 can", "price": 700, "pack": "Can", "image": "/media/im0123456789abcdef"},
+        ],
+    }
+    r = client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
+    assert r.status_code == 200, r.text
+    from app import db
+
+    saved = run(db.get_product("fanta"))
+    assert [o.get("pack") for o in saved["options"]] == ["Plastic", "Can"]
+    assert saved["options"][1]["image"] == "/media/im0123456789abcdef"
+
+
+def test_admin_refuses_a_packaging_it_does_not_sell(client, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "fanta",
+        "name": "Fanta",
+        "cat": "Drinks & Dairy",
+        "options": [{"label": "1 carton", "price": 500, "pack": "Carton"}],
+    }
+    r = client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
+    assert r.status_code == 400
+    assert "Bottle, Plastic or Can" in r.json()["error"]
+
+
+def test_admin_refuses_a_variant_photo_that_is_not_an_upload(client, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "fanta",
+        "name": "Fanta",
+        "cat": "Drinks & Dairy",
+        "options": [
+            {"label": "1 can", "price": 700, "pack": "Can", "image": "javascript:alert(1)"}
+        ],
+    }
+    r = client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
+    assert r.status_code == 400
+    assert "photo for 1 can" in r.json()["error"]
+
+
+def test_two_packagings_of_one_drink_become_two_order_lines(client):
+    signed_in(client)
+    add_product()
+    r = place(
+        client,
+        [
+            {"productId": "desperado", "optionIndex": 0, "qty": 1},
+            {"productId": "desperado", "optionIndex": 1, "qty": 2},
+        ],
+    )
+    assert r.status_code == 200, r.text
+    lines = r.json()["order"]["items"]
+    assert [line["name"] for line in lines] == ["Desperado (Bottle)", "Desperado (Can)"]
+    assert [line["price"] for line in lines] == [1000, 1200]
+    assert [line["qty"] for line in lines] == [1, 2]
+    assert r.json()["order"]["subtotal"] == 1000 + 2400
+
+
+def test_the_order_says_the_packaging_and_the_size(client):
+    signed_in(client)
+    r = place(client, [{"productId": "p13", "optionIndex": 0, "qty": 1}])
+    assert r.status_code == 200, r.text
+    line = r.json()["order"]["items"][0]
+    # "1 plastic" already names the packaging, so it is not repeated
+    assert line["name"] == "Coca-Cola (1 plastic)"
+    assert line["price"] == 450
+    assert line["optionIndex"] == 0
+
+
+def test_the_saved_order_keeps_the_packaging_for_order_history(client):
+    signed_in(client)
+    from app import db
+
+    add_product()
+    r = place(client, [{"productId": "desperado", "optionIndex": 1, "qty": 1}])
+    order_id = r.json()["order"]["id"]
+    saved = run(db.get_order(order_id))
+    assert saved["items"][0]["name"] == "Desperado (Can)"
+    assert saved["items"][0]["productId"] == "desperado"
+    assert saved["items"][0]["optionIndex"] == 1
+
+
+def test_quantity_changes_price_the_chosen_variant(client):
+    signed_in(client)
+    add_product()
+    r = place(client, [{"productId": "desperado", "optionIndex": 1, "qty": 3}])
+    assert r.status_code == 200, r.text
+    order = r.json()["order"]
+    assert order["items"][0]["qty"] == 3
+    assert order["subtotal"] == 3600
+
+
+def test_a_variant_of_an_out_of_stock_drink_cannot_be_bought(client):
+    signed_in(client)
+    add_product(stock=0)
+    r = place(client, [{"productId": "desperado", "optionIndex": 1, "qty": 1}])
+    assert r.status_code == 409
+    assert "out of stock" in r.json()["error"]
+
+
+def test_a_bad_option_index_is_still_refused(client):
+    signed_in(client)
+    add_product()
+    r = place(client, [{"productId": "desperado", "optionIndex": 9, "qty": 1}])
+    assert r.status_code == 400
+
+
+def test_packaging_chips_are_big_enough_to_tap(client):
+    # The chip rules live in premium.css, which is loaded after styles.css on every page.
+    css = client.get("/static/premium.css").text
+    chip = re.search(r"\.pack-chip\{[^}]*\}", css)
+    assert chip, "the packaging chip style is missing"
+    assert "min-height:44px" in chip.group(0)
+
+
+def test_the_switcher_script_is_only_loaded_where_it_is_used(client):
+    assert "/static/js/variants.js" in client.get("/product/p13").text
+    assert client.get("/static/js/variants.js").status_code == 200
+    assert "/static/js/variants.js" not in client.get("/").text
+
+
+def test_catalogue_packs_reads_the_options_in_order(client):
+    from app import catalogue
+
+    product = {
+        "options": [
+            {"label": "a", "pack": "Can"},
+            {"label": "b"},
+            {"label": "c", "pack": "Can"},
+            {"label": "d", "pack": "Bottle"},
+        ]
+    }
+    assert catalogue.packs(product) == ["Can", "Bottle"]
+    assert catalogue.packs({"options": [{"label": "a"}]}) == []
+
+
+@pytest.mark.parametrize("pid", ["p13", "p25", "p26"])
+def test_supported_brands_still_price_every_size(client, pid):
+    from app import db
+
+    product = run(db.get_product(pid))
+    assert len(product["options"]) >= 1
+    for option in product["options"]:
+        assert option["pack"] in {"Bottle", "Plastic", "Can"}
+        assert isinstance(option["price"], int) and option["price"] > 0
+
+
+def test_a_label_that_does_not_name_the_packaging_gets_it_added(client):
+    signed_in(client)
+    add_product(
+        options=[
+            {"label": "50cl", "price": 700, "pack": "Bottle"},
+            {"label": "33cl", "price": 600, "pack": "Can"},
+        ],
+        comparePrices=[None, None],
+    )
+    r = place(
+        client,
+        [
+            {"productId": "desperado", "optionIndex": 0, "qty": 1},
+            {"productId": "desperado", "optionIndex": 1, "qty": 1},
+        ],
+    )
+    assert r.status_code == 200, r.text
+    assert [line["name"] for line in r.json()["order"]["items"]] == [
+        "Desperado (Bottle, 50cl)",
+        "Desperado (Can, 33cl)",
+    ]

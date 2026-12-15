@@ -1,0 +1,122 @@
+/* Drink packaging selector.
+ *
+ * A product whose options name a packaging (Bottle, Plastic, Can) gets chips above the size
+ * picker. Choosing a packaging narrows the sizes to that packaging, shows its photo and keeps
+ * the price and the size label in step. The photo only changes when that variant has its own
+ * approved picture: a variant without one keeps the product photo rather than pretending.
+ *
+ * No framework, no reload: the existing cart code watches the <select> for changes, so the
+ * chosen option (and therefore the cart line) follows automatically.
+ */
+(function () {
+  "use strict";
+
+  function mediaImage(media) {
+    if (!media) return null;
+    var img = media.querySelector("img");
+    if (img) return img;
+    var thumb = media.querySelector(".thumb") || media;
+    img = document.createElement("img");
+    img.className = "art photo";
+    img.alt = "";
+    img.setAttribute("width", "220");
+    img.setAttribute("height", "220");
+    img.setAttribute("decoding", "async");
+    thumb.replaceChildren(img);
+    return img;
+  }
+
+  function optionsOf(select) {
+    return select ? Array.prototype.slice.call(select.options) : [];
+  }
+
+  function paint(select, media) {
+    if (!select) return;
+    var option = select.options[select.selectedIndex];
+    if (!option) return;
+    var image = option.getAttribute("data-image") || "";
+    var base = media ? media.getAttribute("data-base-photo") || "" : "";
+    var src = image || base;
+    if (media && src) {
+      var img = mediaImage(media);
+      if (img && img.getAttribute("src") !== src) img.setAttribute("src", src);
+    }
+    var unit = document.getElementById("pdpUnit");
+    if (unit && !unit.hidden) unit.textContent = option.textContent;
+    var price = option.getAttribute("data-price");
+    var priceEl = document.querySelector(".pdp-price-row .price");
+    if (priceEl && price) priceEl.textContent = "\u20a6" + Number(price).toLocaleString("en-NG");
+  }
+
+  function applyPack(group, select, media, pack) {
+    var chips = group.querySelectorAll("[data-pack]");
+    for (var i = 0; i < chips.length; i++) {
+      var chip = chips[i];
+      var on = chip.getAttribute("data-pack") === pack;
+      chip.setAttribute("aria-checked", on ? "true" : "false");
+      chip.classList.toggle("on", on);
+    }
+    if (!select) {
+      paint(select, media);
+      return;
+    }
+    var first = -1;
+    var opts = optionsOf(select);
+    for (var j = 0; j < opts.length; j++) {
+      var matches = (opts[j].getAttribute("data-pack") || "") === pack;
+      opts[j].hidden = !matches;
+      opts[j].disabled = !matches;
+      if (matches && first < 0) first = j;
+    }
+    if (first >= 0) {
+      select.selectedIndex = first;
+      if (typeof select.dispatchEvent === "function" && typeof Event === "function") {
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+    paint(select, media);
+  }
+
+  function initVariants(root) {
+    var scope = root || document;
+    var groups = scope.querySelectorAll("[data-pack-group]");
+    for (var i = 0; i < groups.length; i++) {
+      (function (group) {
+        var card = group.closest(".pdp-card") || scope;
+        var select = card.querySelector("[data-pack-select]");
+        var media = card.querySelector("#pdpMedia");
+        var chips = group.querySelectorAll("[data-pack]");
+        for (var c = 0; c < chips.length; c++) {
+          (function (chip) {
+            chip.addEventListener("click", function () {
+              applyPack(group, select, media, chip.getAttribute("data-pack"));
+            });
+          })(chips[c]);
+        }
+        if (select) {
+          select.addEventListener("change", function () {
+            paint(select, media);
+          });
+          var current = select.options[select.selectedIndex];
+          var startPack = current && current.getAttribute("data-pack");
+          if (startPack) applyPack(group, select, media, startPack);
+          else paint(select, media);
+        }
+      })(groups[i]);
+    }
+  }
+
+  if (typeof document !== "undefined" && document.addEventListener) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function () {
+        initVariants(document);
+      });
+    } else {
+      initVariants(document);
+    }
+  }
+
+  if (typeof globalThis !== "undefined") {
+    globalThis.FreshmartVariants = { initVariants: initVariants, applyPack: applyPack, paint: paint };
+  }
+})();
