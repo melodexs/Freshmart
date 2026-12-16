@@ -67,6 +67,41 @@ def clean_text(v, limit: int) -> str:
     return " ".join(str(v or "").split())[:limit] if isinstance(v, str) else ""
 
 
+def clean_photo(value) -> str | None:
+    """An uploaded photo path or an https link, or "" for no photo. None means it is not one."""
+    path = clean_text(value, 300)
+    if not path:
+        return ""
+    if (
+        MEDIA_RE.fullmatch(path)
+        or path.startswith("/static/products/")
+        or path.startswith("https://")
+    ):
+        return path
+    return None
+
+
+def parse_pack_images(b: dict, existing: dict | None) -> tuple[dict[str, str] | None, str | None]:
+    """One photo slot per packaging, always all three, so a slot exists before a photo does.
+
+    A missing key keeps whatever is stored, the same way the product photo behaves, so an older
+    form or a script can never wipe a packaging photo it did not know about.
+    """
+    raw = b.get("packImages")
+    stored = (existing or {}).get("packImages") or {}
+    if raw is None:
+        return {pack: clean_text(stored.get(pack), 300) for pack in PACKS}, None
+    if not isinstance(raw, dict):
+        return None, "Packaging photos must be one entry per packaging."
+    out: dict[str, str] = {}
+    for pack in PACKS:
+        value = clean_photo(raw.get(pack, stored.get(pack, "")))
+        if value is None:
+            return None, f"The {pack} photo must be an uploaded photo or an https link."
+        out[pack] = value
+    return out, None
+
+
 def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | None]:
     """Validate a product from the admin form. Returns (product, None) or (None, message)."""
     name = clean_text(b.get("name"), 80)
@@ -123,6 +158,9 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
         or image.startswith("https://")
     ):
         return None, "The image must be an uploaded photo or an https link."
+    pack_images, pack_error = parse_pack_images(b, existing)
+    if pack_error:
+        return None, pack_error
     pid = existing["id"] if existing else clean_text(b.get("id"), 40).lower()
     if not existing and not ID_RE.match(pid):
         return None, "The product code can use letters, numbers, - and _ only."
@@ -135,6 +173,7 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
         "emoji": clean_text(b.get("emoji"), 8),
         "description": clean_text(b.get("description"), 600),
         "image": image,
+        "packImages": pack_images,
         "options": options,
         "comparePrices": compare,
         "stock": stock,

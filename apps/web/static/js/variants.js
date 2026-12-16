@@ -1,7 +1,8 @@
 /* Drink packaging selector.
  *
  * A product whose options name a packaging (Bottle, Plastic, Can) gets chips above the size
- * picker. Choosing a packaging narrows the sizes to that packaging, shows its photo and keeps
+ * picker. Choosing a packaging narrows the sizes to that packaging, shows that packaging's own
+ * photo (its slot on the chip) and keeps
  * the price and the size label in step. The photo only changes when that variant has its own
  * approved picture: a variant without one keeps the product photo rather than pretending.
  *
@@ -30,11 +31,37 @@
     return select ? Array.prototype.slice.call(select.options) : [];
   }
 
-  function paint(select, media) {
+  /* The photo for a packaging: its own slot first, then a size's own photo, then the product. */
+  function packPhoto(group, pack) {
+    if (!group || !pack) return "";
+    var chips = group.querySelectorAll("[data-pack]");
+    for (var i = 0; i < chips.length; i++) {
+      if (chips[i].getAttribute("data-pack") === pack) {
+        return chips[i].getAttribute("data-pack-image") || "";
+      }
+    }
+    return "";
+  }
+
+  function selectedPack(select, group) {
+    if (select) {
+      var chosen = select.options[select.selectedIndex];
+      var fromOption = chosen && chosen.getAttribute("data-pack");
+      if (fromOption) return fromOption;
+    }
+    if (group) {
+      var on = group.querySelector('[data-pack][aria-checked="true"]');
+      if (on) return on.getAttribute("data-pack");
+    }
+    return "";
+  }
+
+  function paint(select, media, group, pack) {
     if (!select) return;
     var option = select.options[select.selectedIndex];
     if (!option) return;
-    var image = option.getAttribute("data-image") || "";
+    // The packaging just chosen wins, so its photo appears the moment the chip is clicked.
+    var image = packPhoto(group, pack || selectedPack(select, group)) || option.getAttribute("data-image") || "";
     var base = media ? media.getAttribute("data-base-photo") || "" : "";
     var src = image || base;
     if (media && src) {
@@ -57,7 +84,7 @@
       chip.classList.toggle("on", on);
     }
     if (!select) {
-      paint(select, media);
+      paint(select, media, group);
       return;
     }
     var first = -1;
@@ -74,7 +101,7 @@
         select.dispatchEvent(new Event("change", { bubbles: true }));
       }
     }
-    paint(select, media);
+    paint(select, media, group, pack);
   }
 
   function initVariants(root) {
@@ -95,12 +122,12 @@
         }
         if (select) {
           select.addEventListener("change", function () {
-            paint(select, media);
+            paint(select, media, group);
           });
           var current = select.options[select.selectedIndex];
           var startPack = current && current.getAttribute("data-pack");
           if (startPack) applyPack(group, select, media, startPack);
-          else paint(select, media);
+          else paint(select, media, group);
         }
       })(groups[i]);
     }

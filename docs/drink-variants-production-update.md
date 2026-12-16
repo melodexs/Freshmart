@@ -47,11 +47,32 @@ Coca-Cola, `p13`:
   "featured": false,
   "sort": 12,
   "options": [
-    {"label": "1 plastic", "price": 500, "pack": "Plastic"},
-    {"label": "6 plastics", "price": 3000, "pack": "Plastic"},
-    {"label": "12 plastics", "price": 6000, "pack": "Plastic"},
-    {"label": "24 plastics", "price": 12000, "pack": "Plastic"}
-  ]
+    {
+      "label": "1 plastic",
+      "price": 500,
+      "pack": "Plastic"
+    },
+    {
+      "label": "6 plastics",
+      "price": 3000,
+      "pack": "Plastic"
+    },
+    {
+      "label": "12 plastics",
+      "price": 6000,
+      "pack": "Plastic"
+    },
+    {
+      "label": "24 plastics",
+      "price": 12000,
+      "pack": "Plastic"
+    }
+  ],
+  "packImages": {
+    "Bottle": "",
+    "Plastic": "",
+    "Can": ""
+  }
 }
 ```
 
@@ -72,11 +93,32 @@ Pepsi, `p25`:
   "featured": false,
   "sort": 24,
   "options": [
-    {"label": "1 plastic", "price": 500, "pack": "Plastic"},
-    {"label": "6 plastics", "price": 3000, "pack": "Plastic"},
-    {"label": "12 plastics", "price": 6000, "pack": "Plastic"},
-    {"label": "24 plastics", "price": 12000, "pack": "Plastic"}
-  ]
+    {
+      "label": "1 plastic",
+      "price": 500,
+      "pack": "Plastic"
+    },
+    {
+      "label": "6 plastics",
+      "price": 3000,
+      "pack": "Plastic"
+    },
+    {
+      "label": "12 plastics",
+      "price": 6000,
+      "pack": "Plastic"
+    },
+    {
+      "label": "24 plastics",
+      "price": 12000,
+      "pack": "Plastic"
+    }
+  ],
+  "packImages": {
+    "Bottle": "",
+    "Plastic": "",
+    "Can": ""
+  }
 }
 ```
 
@@ -97,11 +139,32 @@ Malt, `p26`:
   "featured": false,
   "sort": 25,
   "options": [
-    {"label": "1 bottle", "price": 500, "pack": "Bottle"},
-    {"label": "6 bottles", "price": 2800, "pack": "Bottle"},
-    {"label": "12 bottles", "price": 5500, "pack": "Bottle"},
-    {"label": "24 bottles", "price": 10800, "pack": "Bottle"}
-  ]
+    {
+      "label": "1 bottle",
+      "price": 500,
+      "pack": "Bottle"
+    },
+    {
+      "label": "6 bottles",
+      "price": 2800,
+      "pack": "Bottle"
+    },
+    {
+      "label": "12 bottles",
+      "price": 5500,
+      "pack": "Bottle"
+    },
+    {
+      "label": "24 bottles",
+      "price": 10800,
+      "pack": "Bottle"
+    }
+  ],
+  "packImages": {
+    "Bottle": "",
+    "Plastic": "",
+    "Can": ""
+  }
 }
 ```
 
@@ -122,9 +185,22 @@ Desperados, `desperado`:
   "featured": false,
   "sort": 0,
   "options": [
-    {"label": "Bottle", "price": 1000, "pack": "Bottle"},
-    {"label": "Can", "price": 1000, "pack": "Can"}
-  ]
+    {
+      "label": "Bottle",
+      "price": 1000,
+      "pack": "Bottle"
+    },
+    {
+      "label": "Can",
+      "price": 1000,
+      "pack": "Can"
+    }
+  ],
+  "packImages": {
+    "Bottle": "",
+    "Plastic": "",
+    "Can": ""
+  }
 }
 ```
 
@@ -139,7 +215,10 @@ not change either of them.
   the same order, with the same prices. No label or price is edited.
 - **Preserves stock and photos.** `stock: null` and the current `/media/...` path are sent
   explicitly, so nothing is cleared.
-- **Adds only packaging.** The single added key is `pack`, on options that already exist.
+- **Adds only packaging.** The added keys are `pack` on options that already exist and
+  `packImages` holding three empty slots (`Bottle`, `Plastic`, `Can`) so a photo can be uploaded
+  for a packaging later without another write. No photo is supplied by this update: every slot
+  starts empty and the product photo keeps showing.
 - **Cannot duplicate.** Nothing is appended to any array, and the validator replaces the
   product's options wholesale, so a repeat run leaves the same four or two options.
 - **Touches nothing else.** No customer, order, cart, payment, delivery or category record is
@@ -147,7 +226,7 @@ not change either of them.
 
 ## Rollback
 
-Repeat the same four calls with `pack` removed from each option. `pack` is optional everywhere,
+Repeat the same four calls with `pack` removed from each option and `packImages` left out. `pack` is optional everywhere,
 so a product without packs renders exactly as it does today with the plain size picker. No
 schema change, no migration and no data loss in either direction.
 

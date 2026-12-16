@@ -587,3 +587,125 @@ def test_the_starter_list_can_never_overwrite_a_live_price(client):
     assert run(catalogue.seed_if_empty()) == 0
     live = run(db.get_product("p13"))
     assert live["options"][0]["price"] == 5000, "a restart must not restore the starter price"
+
+
+def test_every_packaging_has_its_own_photo_slot(client, monkeypatch):
+    """Coca-Cola sells plastic today, but the Bottle and Can slots must already exist."""
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "coke",
+        "name": "Coca-Cola",
+        "cat": "Drinks & Dairy",
+        "options": [{"label": "1 plastic", "price": 500, "pack": "Plastic"}],
+    }
+    r = client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
+    assert r.status_code == 200, r.text
+    saved = run(db.get_product("coke"))
+    assert saved["packImages"] == {"Bottle": "", "Plastic": "", "Can": ""}
+
+
+def test_a_photo_for_one_packaging_leaves_the_others_alone(client, monkeypatch):
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    base = {
+        "id": "coke",
+        "name": "Coca-Cola",
+        "cat": "Drinks & Dairy",
+        "options": [{"label": "1 plastic", "price": 500, "pack": "Plastic"}],
+    }
+    client.post("/api/store/admin/products", json=base, headers={"x-staff-key": "staff-key"})
+    first = {**base, "packImages": {"Plastic": "/media/im0111111111111111"}}
+    assert (
+        client.put(
+            "/api/store/admin/products/coke", json=first, headers={"x-staff-key": "staff-key"}
+        ).status_code
+        == 200
+    )
+    second = {**base, "packImages": {"Bottle": "/media/im0222222222222222"}}
+    assert (
+        client.put(
+            "/api/store/admin/products/coke", json=second, headers={"x-staff-key": "staff-key"}
+        ).status_code
+        == 200
+    )
+    slots = run(db.get_product("coke"))["packImages"]
+    assert slots == {
+        "Bottle": "/media/im0222222222222222",
+        "Plastic": "/media/im0111111111111111",
+        "Can": "",
+    }
+
+
+def test_a_packaging_photo_must_be_an_upload(client, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "coke",
+        "name": "Coca-Cola",
+        "cat": "Drinks & Dairy",
+        "options": [{"label": "1 plastic", "price": 500, "pack": "Plastic"}],
+        "packImages": {"Can": "http://somewhere.example/can.jpg"},
+    }
+    r = client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
+    assert r.status_code == 400
+    assert "Can photo" in r.json()["error"]
+
+
+def test_an_update_that_omits_the_packaging_photos_keeps_them(client, monkeypatch):
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "coke",
+        "name": "Coca-Cola",
+        "cat": "Drinks & Dairy",
+        "options": [{"label": "1 plastic", "price": 500, "pack": "Plastic"}],
+        "packImages": {"Can": "/media/im0333333333333333"},
+    }
+    client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
+    lean = {k: v for k, v in body.items() if k != "packImages"}
+    assert (
+        client.put(
+            "/api/store/admin/products/coke", json=lean, headers={"x-staff-key": "staff-key"}
+        ).status_code
+        == 200
+    )
+    assert run(db.get_product("coke"))["packImages"]["Can"] == "/media/im0333333333333333"
+
+
+def test_the_page_offers_a_photo_slot_for_every_packaging(client):
+    add_product(packImages={"Bottle": "/media/im0444444444444444"})
+    html = client.get("/product/desperado").text
+    chips = re.findall(
+        r'class="pack-chip"[^>]*data-pack="([^"]+)"[^>]*data-pack-image="([^"]*)"', html
+    )
+    assert chips == [("Bottle", "/media/im0444444444444444"), ("Can", "")]
+
+
+def test_a_packaging_photo_wins_over_a_size_photo_on_the_page(client):
+    add_product(
+        packImages={"Can": "/media/im0555555555555555"},
+        options=[
+            {
+                "label": "Bottle",
+                "price": 1000,
+                "pack": "Bottle",
+                "image": "/media/im0666666666666666",
+            },
+            {"label": "Can", "price": 1200, "pack": "Can", "image": "/media/im0777777777777777"},
+        ],
+    )
+    html = client.get("/product/desperado").text
+    slots = dict(re.findall(r'data-pack="([^"]+)"[^>]*data-pack-image="([^"]*)"', html))
+    assert slots["Can"] == "/media/im0555555555555555"
+    # the packaging with no slot keeps its own size photo, and the product photo stays the fallback
+    assert slots["Bottle"] == ""
+    assert 'data-base-photo="/media/im7c1970b8cfa986a5"' in html

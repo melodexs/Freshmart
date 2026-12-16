@@ -67,3 +67,12 @@ test("the helper keeps a label that already names its packaging", () => {
   // A product with no packaging at all keeps exactly the label it had before.
   assert.equal(label(undefined, "1 Loaf"), "1 Loaf");
 });
+
+test("the admin editor keeps one upload slot per packaging", () => {
+  const admin = readFileSync(join(web, "static", "admin", "admin.js"), "utf8");
+  assert.match(admin, /const PACK_SLOTS = \["Bottle", "Plastic", "Can"\]/, "the three slots must exist");
+  assert.match(admin, /"data-slot": pack/, "each slot must render its own row");
+  assert.match(admin, /packImages: \{ Bottle: packImages\.Bottle, Plastic: packImages\.Plastic, Can: packImages\.Can \}/,
+    "the editor must send all three slots, so one upload cannot clear another");
+  assert.match(admin, /data-clear/, "a slot's photo must be removable on its own");
+});

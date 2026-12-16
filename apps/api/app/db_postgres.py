@@ -66,6 +66,8 @@ async def init() -> None:
             -- Optional, additive: existing products keep working with empty values.
             ALTER TABLE products ADD COLUMN IF NOT EXISTS subcategory TEXT NOT NULL DEFAULT '';
             ALTER TABLE products ADD COLUMN IF NOT EXISTS brand TEXT NOT NULL DEFAULT '';
+            -- One photo per packaging (Bottle, Plastic, Can). Additive: existing rows get '{}'.
+            ALTER TABLE products ADD COLUMN IF NOT EXISTS pack_images JSONB NOT NULL DEFAULT '{}'::jsonb;
             CREATE TABLE IF NOT EXISTS stock_moves (
               id BIGSERIAL PRIMARY KEY, product_id TEXT NOT NULL, change INTEGER NOT NULL,
               after INTEGER, reason TEXT NOT NULL, order_id TEXT, actor TEXT NOT NULL,
@@ -299,6 +301,19 @@ async def ping() -> None:
 # ---------- catalogue ----------
 
 
+def _json_obj(value) -> dict:
+    """A jsonb column that should hold an object; anything else reads as no photos."""
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            loaded = json.loads(value)
+        except ValueError:
+            return {}
+        return loaded if isinstance(loaded, dict) else {}
+    return {}
+
+
 def _product(r) -> dict:
     opts, cmp_ = r["options"], r["compare_prices"]
     return {
@@ -310,6 +325,7 @@ def _product(r) -> dict:
         "emoji": r["emoji"],
         "description": r["description"],
         "image": r["image"],
+        "packImages": _json_obj(r["pack_images"]),
         "options": json.loads(opts) if isinstance(opts, str) else opts,
         "comparePrices": json.loads(cmp_) if isinstance(cmp_, str) else cmp_,
         "stock": r["stock"],
@@ -339,11 +355,12 @@ async def save_product(p: dict) -> None:
     async with _pool.acquire() as c:
         await c.execute(
             """INSERT INTO products (id,name,category,emoji,description,image,options,
-                 compare_prices,stock,active,featured,sort,subcategory,brand,updated)
-               VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13,$14,now())
+                 compare_prices,stock,active,featured,sort,subcategory,brand,pack_images,updated)
+               VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13,$14,$15::jsonb,now())
                ON CONFLICT (id) DO UPDATE SET name=$2, category=$3, emoji=$4, description=$5,
                  image=$6, options=$7::jsonb, compare_prices=$8::jsonb, stock=$9, active=$10,
-                 featured=$11, sort=$12, subcategory=$13, brand=$14, updated=now()""",
+                 featured=$11, sort=$12, subcategory=$13, brand=$14, pack_images=$15::jsonb,
+                 updated=now()""",
             p["id"],
             p["name"],
             p["cat"],
@@ -358,6 +375,7 @@ async def save_product(p: dict) -> None:
             int(p.get("sort", 0)),
             p.get("sub", ""),
             p.get("brand", ""),
+            json.dumps(p.get("packImages") or {}),
         )
 
 

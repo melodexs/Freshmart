@@ -6,22 +6,43 @@ code change.
 
 ## How a variant is modelled
 
-A variant is an existing option with two optional extra fields, both stored in the product's
-`options` JSONB. No new table, no migration, no change to existing rows:
+A variant is an existing option that names its packaging, plus **one photo slot per packaging**
+held on the product. Both live in the existing product row, so no table is added and no existing
+row changes:
 
 ```json
-{"label": "1 plastic", "price": 500, "pack": "Plastic", "image": "/static/products/coke-1l.webp"}
+{
+  "options": [
+    {"label": "1 plastic", "price": 500, "pack": "Plastic"},
+    {"label": "6 plastics", "price": 3000, "pack": "Plastic"}
+  ],
+  "packImages": {"Bottle": "", "Plastic": "/media/imcokecan1", "Can": ""}
+}
 ```
 
 - `pack` is `Bottle`, `Plastic` or `Can`. Anything else is refused by the admin API, so a typo
   cannot invent a packaging.
-- `image` is that variant's own photo: an uploaded `/media/im…` file or a `/static/products/…`
-  file. When it is empty the product photo is shown, which is what happens today because no
-  packaging-specific photos have been supplied yet.
+- `packImages` always holds all three keys, even when no photo has been uploaded. That is the
+  dedicated slot per packaging: a photo for Bottle never touches the Plastic or Can slot, and a
+  slot exists before its photo does.
 - `label` stays the size or pack size (`1 plastic`, `6 bottles`, `50cl`), so price and size keep
   their existing meaning.
 
-Products with no `pack` on any option render exactly as before: a plain size selector, no chips.
+Products with no `pack` on any option render exactly as before: a plain size selector, no chips,
+and their `packImages` slots sit empty and unused.
+
+### Which photo a variant shows
+
+In order: the packaging's own slot (`packImages[pack]`), then a photo on the size itself
+(`options[].image`, the older per-size field, still honoured), then the product's own photo. So a
+packaging with no photograph of its own falls back to the product photo rather than to a broken
+image or someone else's picture.
+
+In PostgreSQL the slots live in a new `pack_images` JSONB column, added with
+`ALTER TABLE products ADD COLUMN IF NOT EXISTS pack_images JSONB NOT NULL DEFAULT '{}'`. That
+statement runs with the other additive column statements when the app starts, so existing rows
+get an empty object and keep rendering exactly as they do now. Nothing is backfilled and no row is
+rewritten.
 
 ## What the customer sees
 
@@ -91,10 +112,16 @@ distinguishable in the cart, the order and the customer's order history.
 
 ## Admin editor
 
-Each size row in the product editor has a packaging dropdown (No packaging, Bottle, Plastic,
-Can), a photo button that uploads through the shop's own image endpoint, a thumbnail preview of
-the current photo, and a cross that removes it. Editing a product that has no packaging leaves
-its options exactly as they were; there are tests for that.
+**Packaging photos** is its own block in the product editor: one row each for Bottle, Plastic and
+Can, with a thumbnail preview, an Upload (or Replace) button and a cross to remove it. Each row
+writes only its own slot, so uploading a Can photo leaves the Bottle and Plastic photos exactly as
+they were. A row with no photo says "No photo yet" and keeps its slot ready for a later upload;
+nothing is shown to a customer until a photo is actually there.
+
+Below it, each size row still has a packaging dropdown (No packaging, Bottle, Plastic, Can), a
+photo button for that individual size and a cross to remove it. The size photo is the older,
+narrower field and is only used when the packaging has no photo of its own. Editing a product that
+has no packaging leaves its options exactly as they were; there are tests for that.
 
 ## The production update
 

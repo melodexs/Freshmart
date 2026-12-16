@@ -452,6 +452,10 @@ function editor(p, done) {
   const isNew = !p;
   const f = { id: p?.id || "", name: p?.name || "", cat: p?.cat || "", sub: p?.sub || "", brand: p?.brand || "", emoji: p?.emoji || "", description: p?.description || "", image: p?.image || "", stock: p?.stock ?? "", active: p ? p.active : true, featured: p?.featured || false };
   const opts = (p?.options || [{ label: "", price: "" }]).map((o, i) => ({ label: o.label, price: o.price, was: p?.comparePrices?.[i] || "", pack: o.pack || "", image: o.image || "" }));
+  // One photo slot per packaging, so a photo can be uploaded for Bottle, Plastic or Can without
+  // touching the others, and the slot exists before any photo does.
+  const PACK_SLOTS = ["Bottle", "Plastic", "Can"];
+  const packImages = { Bottle: p?.packImages?.Bottle || "", Plastic: p?.packImages?.Plastic || "", Can: p?.packImages?.Can || "" };
   const optBox = h("div");
   const optFile = (o) => {
     const input = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: async (e) => {
@@ -505,9 +509,37 @@ function editor(p, done) {
       h("button", { type: "button", class: "btn sm", onclick: () => fileInput.click(), text: "Choose photo" }),
       h("button", { type: "button", class: "btn sm", onclick: () => { f.image = ""; preview.hidden = true; photoMsg.textContent = "Photo removed. Press Save to keep this change."; }, text: "Remove photo" })),
       photoMsg, h("p", { class: "muted", text: "JPEG, PNG or WebP, up to 5 MB. It is resized and stored safely for you." }), fileInput));
+  const packBox = h("div", { class: "packphotos" });
+  const drawPackPhotos = () => packBox.replaceChildren(...PACK_SLOTS.map((pack) => {
+    const upload = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const fd = new FormData(); fd.append("file", file);
+        let res; try { res = await fetch(API + "/images", { method: "POST", credentials: "same-origin", body: fd }); } catch { throw new Error("Cannot reach the store. Check your connection."); }
+        let data = {}; try { data = await res.json(); } catch { /* empty */ }
+        if (res.status === 401 || res.status === 403) { showLogin(); throw new Error("Please sign in again."); }
+        if (!res.ok) throw new Error(data.error || "That photo could not be uploaded.");
+        packImages[pack] = data.url; drawPackPhotos();
+      } catch (err) { msg.textContent = err.message; }
+      e.target.value = "";
+    } });
+    return h("div", { class: "optrow packphoto", "data-slot": pack },
+      h("span", { class: "packname", text: pack }),
+      h("div", { class: "optphoto" },
+        packImages[pack]
+          ? h("img", { class: "photo-preview sm", alt: pack + " packaging photo", src: packImages[pack] })
+          : h("span", { class: "muted", text: "No photo yet" }),
+        h("button", { type: "button", class: "btn sm", "data-upload": pack, onclick: () => upload.click(), text: packImages[pack] ? "Replace" : "Upload" }),
+        packImages[pack]
+          ? h("button", { type: "button", class: "btn sm danger", "data-clear": pack, "aria-label": `Remove the ${pack} photo`, onclick: () => { packImages[pack] = ""; drawPackPhotos(); }, text: "✕" })
+          : null,
+        upload));
+  }));
+  drawPackPhotos();
+
   const form = h("form", { class: "form", onsubmit: async (e) => {
     e.preventDefault(); msg.textContent = "";
-    const body = { ...f, options: opts.map((o) => ({ label: o.label, price: o.price === "" ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was), pack: o.pack || "", image: o.image || "" })), stock: f.stock === "" ? null : Number(f.stock) };
+    const body = { ...f, packImages: { Bottle: packImages.Bottle, Plastic: packImages.Plastic, Can: packImages.Can }, options: opts.map((o) => ({ label: o.label, price: o.price === "" ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was), pack: o.pack || "", image: o.image || "" })), stock: f.stock === "" ? null : Number(f.stock) };
     try { await api(isNew ? "/products" : `/products/${encodeURIComponent(p.id)}`, { method: isNew ? "POST" : "PUT", body }); toast(isNew ? "Product added" : "Product saved"); close(); done(); } catch (err) { msg.textContent = err.message; }
   } },
     isNew ? field("Product code (letters, numbers, - and _)", bind("id", { required: true, maxlength: "40" })) : null,
@@ -516,6 +548,7 @@ function editor(p, done) {
     h("div", { class: "row2" }, field("Type / subcategory (optional)", bind("sub", { maxlength: "40", list: "subs", placeholder: "e.g. Rice and grains" })), field("Brand (optional)", bind("brand", { maxlength: "40", list: "brands", placeholder: "Leave empty if unbranded" }))),
     field("Description", h("textarea", { maxlength: "600", oninput: (e) => (f.description = e.target.value), text: f.description })),
     h("div", {}, h("label", { text: "Product photo" }), photoBox),
+    h("div", {}, h("label", { text: "Packaging photos (one per packaging; a packaging with no photo shows the product photo)" }), packBox),
     h("div", {}, h("label", { text: "Sizes and prices (old price is optional and shows a discount)" }), optBox, h("button", { type: "button", class: "btn sm", onclick: () => { if (opts.length < 12) { opts.push({ label: "", price: "", was: "", pack: "", image: "" }); drawOpts(); } }, text: "+ Add size" })),
     field("Stock (leave empty to not track)", bind("stock", { type: "number", min: "0" })),
     h("div", { class: "checks" },

@@ -28,7 +28,7 @@
             <span class="pdp-label" id="packLabel">Packaging</span>
             <div class="pack-select" role="radiogroup" aria-labelledby="packLabel" data-pack-group>
               {% for pk in packs %}
-              <button type="button" class="pack-chip" role="radio" aria-checked="{{ 'true' if loop.first else 'false' }}" data-pack="{{ pk }}">{{ pk }}</button>
+              <button type="button" class="pack-chip" role="radio" aria-checked="{{ 'true' if loop.first else 'false' }}" data-pack="{{ pk }}" data-pack-image="{{ (p.packImages or {}).get(pk) or '' }}">{{ pk }}</button>
               {% endfor %}
             </div>
           </div>
@@ -54,7 +54,7 @@
           {% elif p.stock is not none %}<div class="stock-note ok">In stock</div>{% endif %}
           <div class="qtyArea"></div>
         {% endif %}
-        <script type="application/json" class="product-data">{{ {"id": p.id, "name": p.name, "emoji": p.emoji, "photo": (p|photo_for or ""), "options": p.options}|tojson }}</script>
+        <script type="application/json" class="product-data">{{ {"id": p.id, "name": p.name, "emoji": p.emoji, "photo": (p|photo_for or ""), "packImages": (p.packImages or {}), "options": p.options}|tojson }}</script>
         <ul class="pdp-points"><li>Delivered across Otukpo</li><li>Pay on delivery available</li><li>Prices in Nigerian naira</li></ul>
         {% if whatsapp %}<a class="btn-ghost pdp-ask" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer">Ask about this product on WhatsApp</a>{% endif %}
       </div>

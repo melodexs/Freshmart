@@ -103,7 +103,7 @@ function option(index, label, pack, price, image) {
 }
 
 /* A product page: media (with the product photo), packaging chips, size select, price. */
-function page({ packs, options, basePhoto }) {
+function page({ packs, options, basePhoto, packImages = {} }) {
   const document = { children: [] };
   const body = el("body");
   document.children.push(body);
@@ -117,7 +117,9 @@ function page({ packs, options, basePhoto }) {
   card.append(media);
 
   const group = el("div", { class: "pack-select", "data-pack-group": "" });
-  for (const p of packs) group.append(el("button", { class: "pack-chip", "data-pack": p }));
+  for (const p of packs) {
+    group.append(el("button", { class: "pack-chip", "data-pack": p, "data-pack-image": packImages[p] || "" }));
+  }
   card.append(group);
 
   const select = el("select", { "data-pack-select": "" });
@@ -263,4 +265,52 @@ test("going back to the first packaging restores its own photo", () => {
   chips.find((c) => c.getAttribute("data-pack") === "Bottle").dispatchEvent({ type: "click" });
   assert.equal(img.getAttribute("src"), "/media/imbottle1");
   assert.equal(select.selectedIndex, 0);
+});
+
+test("each packaging shows its own photo slot", () => {
+  const { context, document, chips, img } = page({
+    packs: ["Plastic", "Bottle", "Can"],
+    options: [{ label: "1 plastic", pack: "Plastic", price: 500 }],
+    basePhoto: "/media/improduct",
+    packImages: { Plastic: "/media/implastic1", Bottle: "/media/imbottle11", Can: "/media/imcan00001" },
+  });
+  context.globalThis.FreshmartVariants.initVariants(document);
+  for (const [pack, expected] of [
+    ["Plastic", "/media/implastic1"],
+    ["Bottle", "/media/imbottle11"],
+    ["Can", "/media/imcan00001"],
+    ["Plastic", "/media/implastic1"],
+  ]) {
+    chips.find((c) => c.getAttribute("data-pack") === pack).dispatchEvent({ type: "click" });
+    assert.equal(img.getAttribute("src"), expected, pack + " should show its own photo");
+  }
+});
+
+test("a packaging with no photo yet keeps the product photo", () => {
+  const { context, document, chips, img } = page({
+    packs: ["Bottle", "Can"],
+    options: [
+      { label: "Bottle", pack: "Bottle", price: 1000 },
+      { label: "Can", pack: "Can", price: 1000 },
+    ],
+    basePhoto: "/media/improduct",
+    packImages: { Bottle: "/media/imbottle11" },
+  });
+  context.globalThis.FreshmartVariants.initVariants(document);
+  chips.find((c) => c.getAttribute("data-pack") === "Can").dispatchEvent({ type: "click" });
+  assert.equal(img.getAttribute("src"), "/media/improduct", "no slot photo means the product photo");
+  chips.find((c) => c.getAttribute("data-pack") === "Bottle").dispatchEvent({ type: "click" });
+  assert.equal(img.getAttribute("src"), "/media/imbottle11");
+});
+
+test("the packaging slot wins over a photo on the size itself", () => {
+  const { context, document, chips, img } = page({
+    packs: ["Can"],
+    options: [{ label: "33cl", pack: "Can", price: 600, image: "/media/imsizeonly" }],
+    basePhoto: "/media/improduct",
+    packImages: { Can: "/media/imcan00001" },
+  });
+  context.globalThis.FreshmartVariants.initVariants(document);
+  chips.find((c) => c.getAttribute("data-pack") === "Can").dispatchEvent({ type: "click" });
+  assert.equal(img.getAttribute("src"), "/media/imcan00001");
 });
