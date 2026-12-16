@@ -75,8 +75,15 @@
     if (priceEl && price) priceEl.textContent = "\u20a6" + Number(price).toLocaleString("en-NG");
   }
 
+  function onSale(chip) {
+    return !chip || chip.getAttribute("data-available") !== "false";
+  }
+
   function applyPack(group, select, media, pack) {
     var chips = group.querySelectorAll("[data-pack]");
+    for (var k = 0; k < chips.length; k++) {
+      if (chips[k].getAttribute("data-pack") === pack && !onSale(chips[k])) return; // coming soon
+    }
     for (var i = 0; i < chips.length; i++) {
       var chip = chips[i];
       var on = chip.getAttribute("data-pack") === pack;
@@ -124,8 +131,13 @@
           select.addEventListener("change", function () {
             paint(select, media, group);
           });
-          var current = select.options[select.selectedIndex];
-          var startPack = current && current.getAttribute("data-pack");
+          var startPack = "";
+          for (var s2 = 0; s2 < chips.length; s2++) {
+            if (onSale(chips[s2])) {
+              startPack = chips[s2].getAttribute("data-pack");
+              break;
+            }
+          }
           if (startPack) applyPack(group, select, media, startPack);
           else paint(select, media, group);
         }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-16 — Packaging selector for Coca-Cola, Pepsi, Malt and Desperados
+
+- A drink whose sizes name a packaging (Bottle, Plastic, Can) now shows a Packaging row above the
+  size picker. Choosing one narrows the sizes to that packaging, shows that packaging's own photo
+  when there is one, and keeps the price and size label in step. Nothing reloads.
+- Each packaging has its own photo slot on the product. A slot can be empty: the product photo
+  stays the fallback, so no packaging ever shows a broken image or another drink's picture.
+- A packaging can be listed before it has a price and a size. It then appears with a "soon" tag,
+  disabled, and the page says which packagings are still coming. It cannot be selected, cannot
+  replace the size list or the price, and nothing can be ordered from it: the server also refuses
+  any size with no positive price. Coca-Cola, Pepsi and Malt therefore show Plastic, Bottle and
+  Can while only the packaging they sell today can be bought; Desperados shows Bottle and Can,
+  both buyable at N1,000.
+- The product editor gained a Packaging photos block with one upload, replace and remove control
+  per packaging, so editing one packaging's photo never touches another's. A packaging a size
+  names always keeps its slot.
+
 ## 2026-12-11 — Two duplicate homepage sections removed
 
 - The homepage no longer shows the Best sellers and New arrivals shelves. Their headings, the

@@ -22,9 +22,14 @@ row changes:
 
 - `pack` is `Bottle`, `Plastic` or `Can`. Anything else is refused by the admin API, so a typo
   cannot invent a packaging.
-- `packImages` always holds all three keys, even when no photo has been uploaded. That is the
-  dedicated slot per packaging: a photo for Bottle never touches the Plastic or Can slot, and a
-  slot exists before its photo does.
+- `packImages` is the list of packagings the shop offers, one photo slot each, and it keeps a key
+  with an empty value until a photo is uploaded. A photo for Bottle never touches the Plastic or
+  Can slot, and a slot exists before its photo does. Desperados lists Bottle and Can only, so it
+  never shows a plastic chip.
+- A packaging can be listed before it has a price and a size. It then shows as a coming chip: it
+  cannot be selected, cannot replace the size list or the price, and nothing can be ordered from
+  it. Only a packaging with a priced size is buyable, which is also enforced on the server: an
+  option with no positive price is refused when an order is placed.
 - `label` stays the size or pack size (`1 plastic`, `6 bottles`, `50cl`), so price and size keep
   their existing meaning.
 
@@ -46,10 +51,14 @@ rewritten.
 
 ## What the customer sees
 
-On a supported drink's page the size picker gains a **Packaging** row of chips, only for the
-packagings that drink actually sells. Choosing one narrows the sizes to that packaging, selects
-its first size, swaps the photo when the variant has one, and updates the price. The size select
-is the same element the cart already watched, so the cart line follows without any new plumbing.
+On a supported drink's page the size picker gains a **Packaging** row of chips, one for each
+packaging the shop lists for that drink. A packaging that has no priced size yet is shown with a
+"soon" tag, disabled, and a line under the row says which packagings are still coming.
+
+Choosing a buyable packaging narrows the sizes to that packaging, selects its first size, swaps
+the photo when the variant has one, and updates the price. The page opens on the first buyable
+packaging, so a drink whose first chip is still coming still opens on something it sells. The size
+select is the same element the cart already watched, so the cart line follows without new plumbing.
 
 ## Cart, checkout and orders
 

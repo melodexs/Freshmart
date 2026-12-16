@@ -30,18 +30,51 @@ async def categories() -> list[str]:
     return list(dict.fromkeys(p["cat"] for p in await db.list_products()))
 
 
-def packs(product: dict) -> list[str]:
-    """The packaging this product really comes in, in the order the shop lists it.
+PACK_ORDER = ("Plastic", "Bottle", "Can")
 
-    Read from the options themselves, so a brand that only sells plastic shows only plastic.
-    Products with no packaging on any option return an empty list and keep the plain selector.
+
+def _priced(option: dict) -> bool:
+    """A size is sellable only when it carries a real price. Zero or missing is not a price."""
+    price = option.get("price")
+    return isinstance(price, (int, float)) and not isinstance(price, bool) and price > 0
+
+
+def packs(product: dict) -> list[str]:
+    """Every packaging this product offers, in the order the shop lists it.
+
+    The packaging slots say which packagings the shop offers, so a packaging can be listed
+    before it has a price or a size. A packaging named by a size is always offered too, so a
+    missing slot can never hide a size that has a price. Products with neither return an empty
+    list and keep the plain size selector.
     """
-    seen: list[str] = []
+    offered = set(product.get("packImages") or {})
     for option in product.get("options") or []:
         pack = option.get("pack")
-        if pack and pack not in seen:
-            seen.append(pack)
-    return seen
+        if pack:
+            offered.add(pack)
+    known = [pk for pk in PACK_ORDER if pk in offered]
+    return known + sorted(offered.difference(PACK_ORDER))
+
+
+def pack_rows(product: dict) -> list[dict]:
+    """Each packaging with its photo slot and whether a customer can buy it yet.
+
+    A packaging is on sale only when at least one of its sizes has a real price and a label. A
+    packaging the shop lists but has not priced yet is returned with onSale false, so the page
+    can show it as coming rather than offering a purchase with nothing behind it.
+    """
+    slots = product.get("packImages") or {}
+    rows = []
+    for pack in packs(product):
+        sizes = [o for o in product.get("options") or [] if o.get("pack") == pack]
+        rows.append(
+            {
+                "name": pack,
+                "image": slots.get(pack) or "",
+                "onSale": any(_priced(o) and (o.get("label") or "").strip() for o in sizes),
+            }
+        )
+    return rows
 
 
 async def find_option(product_id, option_index):
@@ -58,6 +91,8 @@ async def find_option(product_id, option_index):
         return None
     if option_index < 0 or option_index >= len(product["options"]):
         return None
+    if not _priced(product["options"][option_index]):
+        return None  # listed but not priced yet: nothing to charge, so it cannot be bought
     return product, product["options"][option_index]
 
 

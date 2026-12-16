@@ -4,8 +4,9 @@
 production, no database was opened and no request has been sent to the admin API.
 
 PR #42 changes code only. The four drinks already exist with the options the shop sells, so the
-only write needed is to tag each existing option with the packaging it already is. No new
-option, price, size, stock or photo is proposed.
+only write needed is to tag each existing option with the packaging it already is, and to list the
+packagings the CEO approved for that drink. No new option, price, size, stock or photo is
+proposed: a packaging that is listed but not priced shows as coming and cannot be bought.
 
 ## The four products, by their exact production ids
 
@@ -69,8 +70,8 @@ Coca-Cola, `p13`:
     }
   ],
   "packImages": {
-    "Bottle": "",
     "Plastic": "",
+    "Bottle": "",
     "Can": ""
   }
 }
@@ -115,8 +116,8 @@ Pepsi, `p25`:
     }
   ],
   "packImages": {
-    "Bottle": "",
     "Plastic": "",
+    "Bottle": "",
     "Can": ""
   }
 }
@@ -161,8 +162,8 @@ Malt, `p26`:
     }
   ],
   "packImages": {
-    "Bottle": "",
     "Plastic": "",
+    "Bottle": "",
     "Can": ""
   }
 }
@@ -198,7 +199,6 @@ Desperados, `desperado`:
   ],
   "packImages": {
     "Bottle": "",
-    "Plastic": "",
     "Can": ""
   }
 }
@@ -216,9 +216,12 @@ not change either of them.
 - **Preserves stock and photos.** `stock: null` and the current `/media/...` path are sent
   explicitly, so nothing is cleared.
 - **Adds only packaging.** The added keys are `pack` on options that already exist and
-  `packImages` holding three empty slots (`Bottle`, `Plastic`, `Can`) so a photo can be uploaded
-  for a packaging later without another write. No photo is supplied by this update: every slot
-  starts empty and the product photo keeps showing.
+  `packImages`, the list of packagings the drink offers, one empty photo slot each: `Plastic`,
+  `Bottle`, `Can` for Coca-Cola, Pepsi and Malt, `Bottle` and `Can` only for Desperados. No photo
+  is supplied by this update, so every slot starts empty and the product photo keeps showing.
+- **No price, size or stock is invented.** Coca-Cola, Pepsi and Malt gain two listed packagings
+  each, and Desperados keeps the two it sells. Only a packaging with a priced size can be bought,
+  so the newly listed ones appear as "coming" and no order can include them.
 - **Cannot duplicate.** Nothing is appended to any array, and the validator replaces the
   product's options wholesale, so a repeat run leaves the same four or two options.
 - **Touches nothing else.** No customer, order, cart, payment, delivery or category record is
@@ -233,8 +236,32 @@ schema change, no migration and no data loss in either direction.
 The safer rollback is to re-send the current record untouched: capture the four products with
 `GET /api/store/admin/products` before the change, then `PUT` those captured bodies back.
 
-## What this update will NOT make visible yet
+## What the customer will see after this update
 
-Coca-Cola, Pepsi and Malt will each show a single packaging chip, because one is all the shop
-sells today. Desperados will show Bottle and Can. Extra packagings need a price, a size and an
-approved photo from the CEO before they can be offered; see the table in `docs/drink-variants.md`.
+| Drink | Chips shown | Buyable today | Shown as coming |
+|---|---|---|---|
+| Coca-Cola | Plastic, Bottle, Can | Plastic | Bottle, Can |
+| Pepsi | Plastic, Bottle, Can | Plastic | Bottle, Can |
+| Malt | Plastic, Bottle, Can | Bottle | Plastic, Can |
+| Desperados | Bottle, Can | Bottle, Can | none |
+
+A coming chip is visible but disabled: it cannot be selected, it never replaces the size list or
+the price, and nothing can be added to the cart from it. It carries no size and no price, so
+there is nothing to buy and nothing to invent. Every chip keeps its own photo slot, empty until
+an approved photograph is uploaded, and the product photo stays the fallback.
+
+### What is still missing for each coming packaging
+
+| Packaging | Needs from the CEO |
+|---|---|
+| Coca-Cola Bottle | price, size, approved photo |
+| Coca-Cola Can | price, size, approved photo |
+| Pepsi Bottle | price, size, approved photo |
+| Pepsi Can | price, size, approved photo |
+| Malt Plastic | price, size, approved photo |
+| Malt Can | price, size, approved photo |
+| Desperados Can | approved photo only (₦1,000 already live) |
+
+When a price and size are approved, the size is added to the product as a normal option carrying
+that packaging; the chip turns buyable with no further code change. When a photograph arrives it
+goes into that packaging's slot.

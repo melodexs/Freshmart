@@ -82,24 +82,42 @@ def clean_photo(value) -> str | None:
 
 
 def parse_pack_images(b: dict, existing: dict | None) -> tuple[dict[str, str] | None, str | None]:
-    """One photo slot per packaging, always all three, so a slot exists before a photo does.
+    """One photo slot per packaging the shop offers, and the list of those packagings.
 
-    A missing key keeps whatever is stored, the same way the product photo behaves, so an older
-    form or a script can never wipe a packaging photo it did not know about.
+    The slots double as the packaging list: a packaging with a slot is offered to customers,
+    and it keeps that slot whether or not a photo has been uploaded yet. A key sent by the form
+    sets that slot; a key left out keeps whatever is stored, the same way the product photo
+    behaves, so an older form or a script can never wipe a packaging photo or a packaging it
+    did not know about.
     """
     raw = b.get("packImages")
     stored = (existing or {}).get("packImages") or {}
     if raw is None:
-        return {pack: clean_text(stored.get(pack), 300) for pack in PACKS}, None
+        return {pack: clean_text(stored.get(pack), 300) for pack in PACKS if pack in stored}, None
     if not isinstance(raw, dict):
         return None, "Packaging photos must be one entry per packaging."
+    unknown = [k for k in raw if k not in PACKS]
+    if unknown:
+        return None, f"Unknown packaging {unknown[0]}. Use Bottle, Plastic or Can."
     out: dict[str, str] = {}
     for pack in PACKS:
+        if pack not in raw and pack not in stored:
+            continue
         value = clean_photo(raw.get(pack, stored.get(pack, "")))
         if value is None:
             return None, f"The {pack} photo must be an uploaded photo or an https link."
         out[pack] = value
     return out, None
+
+
+def _slots_for_options(slots: dict[str, str] | None, options: list[dict]) -> dict[str, str]:
+    """Every packaging a size names keeps a slot, even if the form left it out."""
+    out = dict(slots or {})
+    for option in options:
+        pack = option.get("pack")
+        if pack and pack not in out:
+            out[pack] = ""
+    return out
 
 
 def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | None]:
@@ -173,7 +191,7 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
         "emoji": clean_text(b.get("emoji"), 8),
         "description": clean_text(b.get("description"), 600),
         "image": image,
-        "packImages": pack_images,
+        "packImages": _slots_for_options(pack_images, options),
         "options": options,
         "comparePrices": compare,
         "stock": stock,

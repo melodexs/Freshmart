@@ -27,10 +27,19 @@
           <div class="pack-pick">
             <span class="pdp-label" id="packLabel">Packaging</span>
             <div class="pack-select" role="radiogroup" aria-labelledby="packLabel" data-pack-group>
-              {% for pk in packs %}
-              <button type="button" class="pack-chip" role="radio" aria-checked="{{ 'true' if loop.first else 'false' }}" data-pack="{{ pk }}" data-pack-image="{{ (p.packImages or {}).get(pk) or '' }}">{{ pk }}</button>
+              {% set buyable = pack_rows|selectattr('onSale')|list %}
+              {% for row in pack_rows %}
+              {% set first_on_sale = row.onSale and buyable and buyable[0].name == row.name %}
+              <button type="button" class="pack-chip{% if not row.onSale %} soon{% endif %}" role="radio"
+                aria-checked="{{ 'true' if first_on_sale else 'false' }}"
+                {% if not row.onSale %}aria-disabled="true" disabled title="{{ row.name }} is coming: its price and size are not confirmed yet"{% endif %}
+                data-pack="{{ row.name }}" data-pack-image="{{ row.image }}" data-available="{{ 'true' if row.onSale else 'false' }}">{{ row.name }}{% if not row.onSale %} <span class="soon-tag">soon</span>{% endif %}</button>
               {% endfor %}
             </div>
+            {% set waiting = pack_rows|rejectattr('onSale')|map(attribute='name')|list %}
+            {% if waiting %}
+            <p class="pack-note" id="packNote">{{ waiting|join(' and ') }} {{ 'are' if waiting|length > 1 else 'is' }} coming to {{ p.name }} once the price and size are confirmed.</p>
+            {% endif %}
           </div>
         {% endif %}
         {% if p.options|length > 1 %}

@@ -455,7 +455,10 @@ function editor(p, done) {
   // One photo slot per packaging, so a photo can be uploaded for Bottle, Plastic or Can without
   // touching the others, and the slot exists before any photo does.
   const PACK_SLOTS = ["Bottle", "Plastic", "Can"];
-  const packImages = { Bottle: p?.packImages?.Bottle || "", Plastic: p?.packImages?.Plastic || "", Can: p?.packImages?.Can || "" };
+  // The slots are the packaging list: a packaging with a slot is offered to customers, with or
+  // without a photo yet. A size's own packaging always keeps its slot.
+  const packImages = { ...(p?.packImages || {}) };
+  for (const o of p?.options || []) if (o.pack && !(o.pack in packImages)) packImages[o.pack] = "";
   const optBox = h("div");
   const optFile = (o) => {
     const input = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: async (e) => {
@@ -510,7 +513,7 @@ function editor(p, done) {
       h("button", { type: "button", class: "btn sm", onclick: () => { f.image = ""; preview.hidden = true; photoMsg.textContent = "Photo removed. Press Save to keep this change."; }, text: "Remove photo" })),
       photoMsg, h("p", { class: "muted", text: "JPEG, PNG or WebP, up to 5 MB. It is resized and stored safely for you." }), fileInput));
   const packBox = h("div", { class: "packphotos" });
-  const drawPackPhotos = () => packBox.replaceChildren(...PACK_SLOTS.map((pack) => {
+  const drawPackPhotos = () => packBox.replaceChildren(...Object.keys(packImages).sort((a, b) => PACK_SLOTS.indexOf(a) - PACK_SLOTS.indexOf(b)).map((pack) => {
     const upload = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; if (!file) return;
       try {
@@ -535,11 +538,28 @@ function editor(p, done) {
           : null,
         upload));
   }));
-  drawPackPhotos();
+  // A packaging can be listed before it has a photo, and before it has a price and size: the
+  // page then shows it as coming instead of offering a purchase with nothing behind it.
+  const addRow = h("div", { class: "packadd" });
+  const addControl = () => {
+    const missing = PACK_SLOTS.filter((pk) => !(pk in packImages));
+    if (!missing.length) return h("span", { class: "muted", text: "Bottle, Plastic and Can are all listed." });
+    const sel = h("select", { "aria-label": "Packaging to add" },
+      h("option", { value: "", text: "Add a packaging..." }),
+      ...missing.map((pk) => h("option", { value: pk, text: pk })));
+    sel.addEventListener("change", () => {
+      if (!sel.value) return;
+      packImages[sel.value] = "";
+      drawPackPhotos();
+    });
+    return sel;
+  };
+  const drawAll = () => { drawPackPhotos(); addRow.replaceChildren(addControl()); };
+  drawAll();
 
   const form = h("form", { class: "form", onsubmit: async (e) => {
     e.preventDefault(); msg.textContent = "";
-    const body = { ...f, packImages: { Bottle: packImages.Bottle, Plastic: packImages.Plastic, Can: packImages.Can }, options: opts.map((o) => ({ label: o.label, price: o.price === "" ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was), pack: o.pack || "", image: o.image || "" })), stock: f.stock === "" ? null : Number(f.stock) };
+    const body = { ...f, packImages: { ...packImages }, options: opts.map((o) => ({ label: o.label, price: o.price === "" ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was), pack: o.pack || "", image: o.image || "" })), stock: f.stock === "" ? null : Number(f.stock) };
     try { await api(isNew ? "/products" : `/products/${encodeURIComponent(p.id)}`, { method: isNew ? "POST" : "PUT", body }); toast(isNew ? "Product added" : "Product saved"); close(); done(); } catch (err) { msg.textContent = err.message; }
   } },
     isNew ? field("Product code (letters, numbers, - and _)", bind("id", { required: true, maxlength: "40" })) : null,
@@ -548,7 +568,7 @@ function editor(p, done) {
     h("div", { class: "row2" }, field("Type / subcategory (optional)", bind("sub", { maxlength: "40", list: "subs", placeholder: "e.g. Rice and grains" })), field("Brand (optional)", bind("brand", { maxlength: "40", list: "brands", placeholder: "Leave empty if unbranded" }))),
     field("Description", h("textarea", { maxlength: "600", oninput: (e) => (f.description = e.target.value), text: f.description })),
     h("div", {}, h("label", { text: "Product photo" }), photoBox),
-    h("div", {}, h("label", { text: "Packaging photos (one per packaging; a packaging with no photo shows the product photo)" }), packBox),
+    h("div", {}, h("label", { text: "Packaging photos (one per packaging; a packaging with no photo shows the product photo)" }), packBox, addRow),
     h("div", {}, h("label", { text: "Sizes and prices (old price is optional and shows a discount)" }), optBox, h("button", { type: "button", class: "btn sm", onclick: () => { if (opts.length < 12) { opts.push({ label: "", price: "", was: "", pack: "", image: "" }); drawOpts(); } }, text: "+ Add size" })),
     field("Stock (leave empty to not track)", bind("stock", { type: "number", min: "0" })),
     h("div", { class: "checks" },

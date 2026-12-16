@@ -103,7 +103,7 @@ function option(index, label, pack, price, image) {
 }
 
 /* A product page: media (with the product photo), packaging chips, size select, price. */
-function page({ packs, options, basePhoto, packImages = {} }) {
+function page({ packs, options, basePhoto, packImages = {}, coming = [] }) {
   const document = { children: [] };
   const body = el("body");
   document.children.push(body);
@@ -118,7 +118,14 @@ function page({ packs, options, basePhoto, packImages = {} }) {
 
   const group = el("div", { class: "pack-select", "data-pack-group": "" });
   for (const p of packs) {
-    group.append(el("button", { class: "pack-chip", "data-pack": p, "data-pack-image": packImages[p] || "" }));
+    const soon = coming.includes(p);
+    group.append(el("button", {
+      class: "pack-chip" + (soon ? " soon" : ""),
+      "data-pack": p,
+      "data-pack-image": packImages[p] || "",
+      "data-available": soon ? "false" : "true",
+      disabled: soon ? "true" : undefined,
+    }));
   }
   card.append(group);
 
@@ -313,4 +320,42 @@ test("the packaging slot wins over a photo on the size itself", () => {
   context.globalThis.FreshmartVariants.initVariants(document);
   chips.find((c) => c.getAttribute("data-pack") === "Can").dispatchEvent({ type: "click" });
   assert.equal(img.getAttribute("src"), "/media/imcan00001");
+});
+
+test("a packaging that is only coming cannot be chosen", () => {
+  const { context, document, chips, img } = page({
+    packs: ["Plastic", "Bottle", "Can"],
+    options: [{ label: "1 plastic", pack: "Plastic", price: 500 }],
+    basePhoto: "/media/improduct",
+    packImages: { Plastic: "/media/implastic1" },
+    coming: ["Bottle", "Can"],
+  });
+  context.globalThis.FreshmartVariants.initVariants(document);
+  assert.equal(img.getAttribute("src"), "/media/implastic1", "it opens on the packaging it sells");
+  for (const pack of ["Bottle", "Can"]) {
+    chips.find((c) => c.getAttribute("data-pack") === pack).dispatchEvent({ type: "click" });
+    assert.equal(img.getAttribute("src"), "/media/implastic1", pack + " must not take over the page");
+    assert.equal(
+      chips.find((c) => c.getAttribute("data-pack") === "Plastic").getAttribute("aria-checked"),
+      "true",
+      "the buyable packaging stays chosen",
+    );
+  }
+});
+
+test("the page opens on the first packaging that can be bought", () => {
+  const { context, document, chips, img, select } = page({
+    packs: ["Plastic", "Bottle", "Can"],
+    options: [{ label: "1 bottle", pack: "Bottle", price: 700 }],
+    basePhoto: "/media/improduct",
+    packImages: { Bottle: "/media/imbottle11" },
+    coming: ["Plastic", "Can"],
+  });
+  context.globalThis.FreshmartVariants.initVariants(document);
+  assert.equal(img.getAttribute("src"), "/media/imbottle11", "bottle is the one it sells");
+  assert.equal(
+    chips.find((c) => c.getAttribute("data-pack") === "Bottle").getAttribute("aria-checked"),
+    "true",
+  );
+  assert.equal(select.options[select.selectedIndex].textContent, "1 bottle");
 });

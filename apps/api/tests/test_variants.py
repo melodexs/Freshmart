@@ -281,7 +281,7 @@ def test_the_switcher_script_is_only_loaded_where_it_is_used(client):
     assert "/static/js/variants.js" not in client.get("/").text
 
 
-def test_catalogue_packs_reads_the_options_in_order(client):
+def test_catalogue_packs_lists_packagings_in_the_shops_order(client):
     from app import catalogue
 
     product = {
@@ -292,8 +292,13 @@ def test_catalogue_packs_reads_the_options_in_order(client):
             {"label": "d", "pack": "Bottle"},
         ]
     }
-    assert catalogue.packs(product) == ["Can", "Bottle"]
+    # Plastic, Bottle, Can however the sizes were typed, so the chips never jump about
+    assert catalogue.packs(product) == ["Bottle", "Can"]
     assert catalogue.packs({"options": [{"label": "a"}]}) == []
+    assert catalogue.packs({"options": [], "packImages": {"Can": "", "Plastic": ""}}) == [
+        "Plastic",
+        "Can",
+    ]
 
 
 @pytest.mark.parametrize("pid", ["p13", "p25", "p26"])
@@ -589,8 +594,8 @@ def test_the_starter_list_can_never_overwrite_a_live_price(client):
     assert live["options"][0]["price"] == 5000, "a restart must not restore the starter price"
 
 
-def test_every_packaging_has_its_own_photo_slot(client, monkeypatch):
-    """Coca-Cola sells plastic today, but the Bottle and Can slots must already exist."""
+def test_every_packaging_a_drink_sells_has_its_own_photo_slot(client, monkeypatch):
+    """A drink gets a slot for each packaging it is listed in, and the slot keeps no photo yet."""
     from app import config, db
 
     monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
@@ -600,11 +605,51 @@ def test_every_packaging_has_its_own_photo_slot(client, monkeypatch):
         "name": "Coca-Cola",
         "cat": "Drinks & Dairy",
         "options": [{"label": "1 plastic", "price": 500, "pack": "Plastic"}],
+        "packImages": {"Plastic": "", "Bottle": "", "Can": ""},
     }
     r = client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
     assert r.status_code == 200, r.text
     saved = run(db.get_product("coke"))
-    assert saved["packImages"] == {"Bottle": "", "Plastic": "", "Can": ""}
+    assert saved["packImages"] == {"Plastic": "", "Bottle": "", "Can": ""}
+
+
+def test_a_drink_only_gets_slots_for_the_packagings_it_is_listed_in(client, monkeypatch):
+    """Desperados sells bottles and cans, so it must not be given a plastic slot."""
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "desp",
+        "name": "Desperados",
+        "cat": "Drinks & Dairy",
+        "options": [
+            {"label": "Bottle", "price": 1000, "pack": "Bottle"},
+            {"label": "Can", "price": 1000, "pack": "Can"},
+        ],
+    }
+    assert (
+        client.post(
+            "/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"}
+        ).status_code
+        == 200
+    )
+    assert set(run(db.get_product("desp"))["packImages"]) == {"Bottle", "Can"}
+
+
+def test_a_size_keeps_its_packaging_even_when_the_form_forgets_the_slot(client, monkeypatch):
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    body = {
+        "id": "malt",
+        "name": "Malt",
+        "cat": "Drinks & Dairy",
+        "options": [{"label": "1 bottle", "price": 500, "pack": "Bottle"}],
+    }
+    client.post("/api/store/admin/products", json=body, headers={"x-staff-key": "staff-key"})
+    assert "Bottle" in run(db.get_product("malt"))["packImages"]
 
 
 def test_a_photo_for_one_packaging_leaves_the_others_alone(client, monkeypatch):
@@ -635,10 +680,9 @@ def test_a_photo_for_one_packaging_leaves_the_others_alone(client, monkeypatch):
     )
     slots = run(db.get_product("coke"))["packImages"]
     assert slots == {
-        "Bottle": "/media/im0222222222222222",
         "Plastic": "/media/im0111111111111111",
-        "Can": "",
-    }
+        "Bottle": "/media/im0222222222222222",
+    }, "each photo stays in its own slot and neither is wiped"
 
 
 def test_a_packaging_photo_must_be_an_upload(client, monkeypatch):
@@ -709,3 +753,98 @@ def test_a_packaging_photo_wins_over_a_size_photo_on_the_page(client):
     # the packaging with no slot keeps its own size photo, and the product photo stays the fallback
     assert slots["Bottle"] == ""
     assert 'data-base-photo="/media/im7c1970b8cfa986a5"' in html
+
+
+def chip_states(html: str) -> list[tuple[str, bool, bool]]:
+    """Every packaging chip on a product page: (name, can be bought, shown as coming)."""
+    out = []
+    for tag in re.findall(r"<button[^>]*class=\"pack-chip[^\"]*\"[^>]*>", html):
+        name = (re.search(r'data-pack="([^"]+)"', tag) or [None, ""])[1]
+        buyable = 'data-available="true"' in tag
+        coming = "disabled" in tag
+        out.append((name, buyable, coming))
+    return out
+
+
+def test_coca_cola_offers_plastic_bottle_and_can_once_its_slots_list_them(client):
+    """The approved production update lists three packagings; only plastic has a price yet."""
+    from app import db
+
+    product = run(db.get_product("p13"))
+    product["packImages"] = {"Plastic": "", "Bottle": "", "Can": ""}
+    run(db.save_product(product))
+
+    html = client.get("/product/p13").text
+    assert chip_states(html) == [
+        ("Plastic", True, False),
+        ("Bottle", False, True),
+        ("Can", False, True),
+    ]
+    # the sizes a customer can pick are still only the plastic ones
+    assert {row["pack"] for row in options_of(html)} == {"Plastic"}
+    assert "Bottle and Can are coming to Coca-Cola once the price and size are confirmed." in html
+
+
+def test_pepsi_and_malt_offer_the_same_three_packagings(client):
+    """Pepsi sells plastic today and Malt bottles, so only that one packaging is buyable."""
+    from app import db
+
+    expected = {"p25": "Plastic", "p26": "Bottle"}
+    for pid, selling in expected.items():
+        product = run(db.get_product(pid))
+        product["packImages"] = {"Plastic": "", "Bottle": "", "Can": ""}
+        run(db.save_product(product))
+        states = chip_states(client.get(f"/product/{pid}").text)
+        assert [name for name, _, _ in states] == ["Plastic", "Bottle", "Can"]
+        buyable = [name for name, can_buy, _ in states if can_buy]
+        coming = [name for name, _, soon in states if soon]
+        assert buyable == [selling], pid
+        assert coming == [pk for pk in ("Plastic", "Bottle", "Can") if pk != selling], pid
+
+
+def test_desperados_offers_only_bottle_and_can_and_both_are_buyable(client):
+    add_product(packImages={"Bottle": "", "Can": ""})
+    states = chip_states(client.get("/product/desperado").text)
+    assert states == [("Bottle", True, False), ("Can", True, False)], "no plastic chip at all"
+
+
+def test_a_listed_packaging_with_no_price_cannot_be_bought(client):
+    """A packaging can be listed before it is priced; nothing may be sold at that price."""
+    from app import catalogue
+
+    add_product(
+        packImages={"Bottle": "", "Can": ""},
+        options=[
+            {"label": "Bottle", "price": TEST_BOTTLE_PRICE, "pack": "Bottle"},
+            {"label": "Can", "price": 0, "pack": "Can"},
+        ],
+    )
+    assert run(catalogue.find_option("desperado", 1)) is None
+    signed_in(client)
+    r = place(client, [{"productId": "desperado", "optionIndex": 1, "qty": 1}])
+    assert r.status_code == 400
+    assert "no longer available" in r.json()["error"]
+
+
+def test_a_packaging_photo_can_be_supplied_before_the_packaging_is_priced(client):
+    """Coca-Cola bottle has a slot and a photo, no size and no price: it is shown, not sold."""
+    from app import db
+
+    product = run(db.get_product("p13"))
+    product["packImages"] = {"Plastic": "", "Bottle": "/media/im0a0a0a0a0a0a0a0a"}
+    run(db.save_product(product))
+
+    html = client.get("/product/p13").text
+    slots = dict(re.findall(r'data-pack="([^"]+)"[^>]*data-pack-image="([^"]*)"', html))
+    assert slots["Bottle"] == "/media/im0a0a0a0a0a0a0a0a"
+    assert chip_states(html) == [("Plastic", True, False), ("Bottle", False, True)]
+
+
+def test_a_drink_with_no_slots_still_offers_the_packaging_its_sizes_name(client):
+    """Older rows have no slots; a priced size must never be hidden by a missing slot."""
+    from app import db
+
+    product = run(db.get_product("p26"))
+    product["packImages"] = {}
+    run(db.save_product(product))
+    assert chip_states(client.get("/product/p26").text) == [("Bottle", True, False)]
