@@ -49,6 +49,21 @@ statement runs with the other additive column statements when the app starts, so
 get an empty object and keep rendering exactly as they do now. Nothing is backfilled and no row is
 rewritten.
 
+
+### The approved matrix, as of 16 December 2026
+
+| Drink | Chips | Buyable now | Coming soon |
+|---|---|---|---|
+| Coca-Cola | Plastic, Bottle, Can | Plastic | Bottle, Can |
+| Pepsi | Plastic, Bottle, Can | Plastic | Bottle, Can |
+| Malt | Plastic, Bottle, Can | Bottle | Plastic, Can |
+| Desperados | Bottle, Can | Bottle, Can | none |
+
+Coca-Cola Bottle has no supplied photograph yet, so its slot is empty and the product photo
+shows. Desperados has no packaging photographs at all and keeps its product photo for both
+packagings. Every other listed packaging has its own photograph in
+`apps/web/static/products/`.
+
 ## What the customer sees
 
 On a supported drink's page the size picker gains a **Packaging** row of chips, one for each

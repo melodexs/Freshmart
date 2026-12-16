@@ -16,6 +16,11 @@
 - The product editor gained a Packaging photos block with one upload, replace and remove control
   per packaging, so editing one packaging's photo never touches another's. A packaging a size
   names always keeps its slot.
+- Coca-Cola, Pepsi and Malt now list Plastic, Bottle and Can, and Desperados lists Bottle and Can
+  only. The eight packaging photographs supplied on 16 December are in
+  `apps/web/static/products/` and fill their slots; Coca-Cola bottle and both Desperados
+  packagings have no photograph yet and show the product photo. Nothing new is priced, so those
+  chips stay marked soon and cannot be bought.
 
 ## 2026-12-11 — Two duplicate homepage sections removed
 

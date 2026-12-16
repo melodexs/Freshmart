@@ -154,6 +154,11 @@ PRODUCTS: list[dict] = [
         "name": "Coca-Cola",
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
+        "packImages": {
+            "Plastic": "/static/products/p13-plastic.webp",
+            "Bottle": "",
+            "Can": "/static/products/p13-can.webp",
+        },
         "options": [
             {"label": "1 plastic", "pack": "Plastic", "price": 450},
             {"label": "6 plastics", "pack": "Plastic", "price": 2400},
@@ -292,6 +297,11 @@ PRODUCTS: list[dict] = [
         "name": "Pepsi",
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
+        "packImages": {
+            "Plastic": "/static/products/p25-plastic.webp",
+            "Bottle": "/static/products/p25-bottle.webp",
+            "Can": "/static/products/p25-can.webp",
+        },
         "options": [
             {"label": "1 plastic", "pack": "Plastic", "price": 450},
             {"label": "6 plastics", "pack": "Plastic", "price": 2400},
@@ -304,6 +314,11 @@ PRODUCTS: list[dict] = [
         "name": "Malt",
         "cat": "Drinks & Dairy",
         "emoji": "🍺",
+        "packImages": {
+            "Plastic": "/static/products/p26-plastic.webp",
+            "Bottle": "/static/products/p26-bottle.webp",
+            "Can": "/static/products/p26-can.webp",
+        },
         "options": [
             {"label": "1 bottle", "pack": "Bottle", "price": 500},
             {"label": "6 bottles", "pack": "Bottle", "price": 2800},

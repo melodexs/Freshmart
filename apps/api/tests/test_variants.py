@@ -50,8 +50,17 @@ def add_product(**fields):
     return product
 
 
+def chip_states(html: str) -> list[tuple[str, bool, bool]]:
+    """Every packaging chip on a product page: (name, can be bought, shown as coming)."""
+    out = []
+    for tag in re.findall(r"<button[^>]*class=\"pack-chip[^\"]*\"[^>]*>", html):
+        name = (re.search(r'data-pack="([^"]+)"', tag) or [None, ""])[1]
+        out.append((name, 'data-available="true"' in tag, "disabled" in tag))
+    return out
+
+
 def packs_shown(html: str) -> list[str]:
-    return re.findall(r'class="pack-chip"[^>]*data-pack="([^"]+)"', html)
+    return [name for name, _, _ in chip_states(html)]
 
 
 def options_of(html: str) -> list[dict[str, str]]:
@@ -97,10 +106,131 @@ def place(client, items):
     )
 
 
-def test_coca_cola_and_pepsi_sell_plastic_only_and_malt_bottles_only(client):
-    assert packs_shown(client.get("/product/p13").text) == ["Plastic"]
-    assert packs_shown(client.get("/product/p25").text) == ["Plastic"]
-    assert packs_shown(client.get("/product/p26").text) == ["Bottle"]
+# The approved matrix, exactly as the CEO set it out: three packagings for the three brands that
+# are adding bottles and cans, and bottles and cans only for Desperados. The first entry of each
+# "sells" list is the packaging that has a priced size today; the rest are listed, not yet priced.
+APPROVED = {
+    "p13": {"offers": ["Plastic", "Bottle", "Can"], "sells": ["Plastic"]},
+    "p25": {"offers": ["Plastic", "Bottle", "Can"], "sells": ["Plastic"]},
+    "p26": {"offers": ["Plastic", "Bottle", "Can"], "sells": ["Bottle"]},
+    "desperado": {"offers": ["Bottle", "Can"], "sells": ["Bottle", "Can"]},
+}
+
+
+def test_every_approved_packaging_is_offered_on_its_page(client):
+    """Coca-Cola, Pepsi and Malt offer Plastic, Bottle and Can; Desperados offers Bottle and Can."""
+    add_product()  # the production-only drink, so the page exists in the test database
+    for pid, spec in APPROVED.items():
+        shown = packs_shown(client.get(f"/product/{pid}").text)
+        assert shown == spec["offers"], f"{pid} offers {shown}"
+
+
+def test_desperados_never_offers_plastic(client):
+    add_product()
+    html = client.get("/product/desperado").text
+    assert "Plastic" not in packs_shown(html)
+    assert 'data-pack="Plastic"' not in html
+    assert "Plastic is coming" not in html
+
+
+def test_only_the_packaging_with_a_priced_size_can_be_bought(client):
+    add_product()
+    for pid, spec in APPROVED.items():
+        states = chip_states(client.get(f"/product/{pid}").text)
+        buyable = [name for name, can_buy, _ in states if can_buy]
+        coming = [name for name, _, soon in states if soon]
+        assert buyable == spec["sells"], f"{pid} buyable {buyable}"
+        assert coming == [pk for pk in spec["offers"] if pk not in spec["sells"]], pid
+
+
+def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
+    """One slot per offered packaging; a slot with a photo serves it, an empty slot falls back."""
+    from app import db
+
+    add_product(packImages={"Bottle": "", "Can": ""})
+    expected = {
+        "p13": {
+            "Plastic": "/static/products/p13-plastic.webp",
+            "Bottle": "",
+            "Can": "/static/products/p13-can.webp",
+        },
+        "p25": {
+            "Plastic": "/static/products/p25-plastic.webp",
+            "Bottle": "/static/products/p25-bottle.webp",
+            "Can": "/static/products/p25-can.webp",
+        },
+        "p26": {
+            "Plastic": "/static/products/p26-plastic.webp",
+            "Bottle": "/static/products/p26-bottle.webp",
+            "Can": "/static/products/p26-can.webp",
+        },
+        "desperado": {"Bottle": "", "Can": ""},
+    }
+    for pid, slots in expected.items():
+        stored = run(db.get_product(pid))["packImages"]
+        assert stored == slots, f"{pid} slots {stored}"
+
+
+def test_the_four_drinks_keep_the_prices_they_have_today(client):
+    """Adding packaging must not touch a price, a label or a size that already exists."""
+    from app import db
+
+    add_product()
+    expected = {
+        "p13": [
+            ("1 plastic", 450),
+            ("6 plastics", 2400),
+            ("12 plastics", 4700),
+            ("24 plastics", 9200),
+        ],
+        "p25": [
+            ("1 plastic", 450),
+            ("6 plastics", 2400),
+            ("12 plastics", 4700),
+            ("24 plastics", 9200),
+        ],
+        "p26": [
+            ("1 bottle", 500),
+            ("6 bottles", 2800),
+            ("12 bottles", 5500),
+            ("24 bottles", 10800),
+        ],
+        "desperado": [("Bottle", TEST_BOTTLE_PRICE), ("Can", TEST_CAN_PRICE)],
+    }
+    for pid, rows in expected.items():
+        got = [(o["label"], o["price"]) for o in run(db.get_product(pid))["options"]]
+        assert got == rows, f"{pid} prices changed: {got}"
+
+
+def test_a_coming_packaging_cannot_be_bought_through_the_api(client):
+    """No size exists for a coming packaging, so no option index can reach it."""
+    from app import db
+
+    add_product()
+    product = run(db.get_product("p13"))
+    assert [o.get("pack") for o in product["options"]] == ["Plastic"] * 4
+    assert 4 == len(product["options"]), "there is no bottle or can size to buy"
+
+    signed_in(client)
+    for index in (4, 5, 99):
+        r = place(client, [{"productId": "p13", "optionIndex": index, "qty": 1}])
+        assert r.status_code == 400, index
+        assert "no longer available" in r.json()["error"]
+
+
+def test_a_coming_packaging_can_be_named_but_not_sold(client):
+    """Even if a size were typed with a packaging and no price, checkout refuses it."""
+    from app import db
+
+    add_product()
+    product = run(db.get_product("p13"))
+    product["options"] = product["options"] + [{"label": "1 bottle", "price": 0, "pack": "Bottle"}]
+    run(db.save_product(product))
+
+    signed_in(client)
+    r = place(client, [{"productId": "p13", "optionIndex": 4, "qty": 1}])
+    assert r.status_code == 400
+    assert "no longer available" in r.json()["error"]
 
 
 def test_desperados_shows_both_packagings_it_sells(client):
@@ -755,17 +885,6 @@ def test_a_packaging_photo_wins_over_a_size_photo_on_the_page(client):
     assert 'data-base-photo="/media/im7c1970b8cfa986a5"' in html
 
 
-def chip_states(html: str) -> list[tuple[str, bool, bool]]:
-    """Every packaging chip on a product page: (name, can be bought, shown as coming)."""
-    out = []
-    for tag in re.findall(r"<button[^>]*class=\"pack-chip[^\"]*\"[^>]*>", html):
-        name = (re.search(r'data-pack="([^"]+)"', tag) or [None, ""])[1]
-        buyable = 'data-available="true"' in tag
-        coming = "disabled" in tag
-        out.append((name, buyable, coming))
-    return out
-
-
 def test_coca_cola_offers_plastic_bottle_and_can_once_its_slots_list_them(client):
     """The approved production update lists three packagings; only plastic has a price yet."""
     from app import db
@@ -848,3 +967,45 @@ def test_a_drink_with_no_slots_still_offers_the_packaging_its_sizes_name(client)
     product["packImages"] = {}
     run(db.save_product(product))
     assert chip_states(client.get("/product/p26").text) == [("Bottle", True, False)]
+
+
+def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client):
+    """The eight supplied photographs are files in the shop, small enough for a phone."""
+    from app import templating
+
+    photos = [
+        "p13-plastic.webp",
+        "p13-can.webp",
+        "p25-plastic.webp",
+        "p25-bottle.webp",
+        "p25-can.webp",
+        "p26-plastic.webp",
+        "p26-bottle.webp",
+        "p26-can.webp",
+    ]
+    for name in photos:
+        path = templating.PHOTO_DIR / name
+        assert path.is_file(), f"{name} is missing"
+        assert path.stat().st_size < 120 * 1024, f"{name} is too heavy"
+
+
+def test_a_packaging_without_a_photograph_shows_the_product_photograph(client):
+    """Coca-Cola bottle has no supplied photo yet, so the page keeps the product photo."""
+    from app import db
+
+    add_product()
+    product = run(db.get_product("p13"))
+    assert product["packImages"]["Bottle"] == ""
+    html = client.get("/product/p13").text
+    slots = dict(re.findall(r'data-pack="([^"]+)"[^>]*data-pack-image="([^"]*)"', html))
+    assert slots["Bottle"] == ""
+    # the page carries the product photo as its base, which is what an empty slot falls back to
+    assert 'data-base-photo="/static/products/p13.webp"' in html
+
+
+def test_the_two_packagings_desperados_sells_switch_their_own_photograph(client):
+    """Desperados has no packaging photo yet, so both keep the product photo and never break."""
+    add_product(packImages={"Bottle": "", "Can": ""})
+    html = client.get("/product/desperado").text
+    assert 'data-base-photo="/media/im7c1970b8cfa986a5"' in html
+    assert chip_states(html) == [("Bottle", True, False), ("Can", True, False)]

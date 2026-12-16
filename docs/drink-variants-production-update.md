@@ -70,9 +70,9 @@ Coca-Cola, `p13`:
     }
   ],
   "packImages": {
-    "Plastic": "",
+    "Plastic": "/static/products/p13-plastic.webp",
     "Bottle": "",
-    "Can": ""
+    "Can": "/static/products/p13-can.webp"
   }
 }
 ```
@@ -116,9 +116,9 @@ Pepsi, `p25`:
     }
   ],
   "packImages": {
-    "Plastic": "",
-    "Bottle": "",
-    "Can": ""
+    "Plastic": "/static/products/p25-plastic.webp",
+    "Bottle": "/static/products/p25-bottle.webp",
+    "Can": "/static/products/p25-can.webp"
   }
 }
 ```
@@ -162,9 +162,9 @@ Malt, `p26`:
     }
   ],
   "packImages": {
-    "Plastic": "",
-    "Bottle": "",
-    "Can": ""
+    "Plastic": "/static/products/p26-plastic.webp",
+    "Bottle": "/static/products/p26-bottle.webp",
+    "Can": "/static/products/p26-can.webp"
   }
 }
 ```
@@ -252,15 +252,25 @@ an approved photograph is uploaded, and the product photo stays the fallback.
 
 ### What is still missing for each coming packaging
 
-| Packaging | Needs from the CEO |
-|---|---|
-| Coca-Cola Bottle | price, size, approved photo |
-| Coca-Cola Can | price, size, approved photo |
-| Pepsi Bottle | price, size, approved photo |
-| Pepsi Can | price, size, approved photo |
-| Malt Plastic | price, size, approved photo |
-| Malt Can | price, size, approved photo |
-| Desperados Can | approved photo only (₦1,000 already live) |
+The eight photographs the CEO supplied on 16 December are already in the shop as files
+(`apps/web/static/products/p13-plastic.webp`, `p13-can.webp`, `p25-plastic.webp`,
+`p25-bottle.webp`, `p25-can.webp`, `p26-plastic.webp`, `p26-bottle.webp`, `p26-can.webp`), so the
+bodies above can point at them the moment this branch is deployed. They ship with the code, not
+with the data.
+
+| Packaging | Photograph | Price and size |
+|---|---|---|
+| Coca-Cola Plastic | supplied (`p13-plastic.webp`) | live, ₦500 to ₦12,000 |
+| Coca-Cola Bottle | **still missing**, product photo shows | **missing** |
+| Coca-Cola Can | supplied (`p13-can.webp`) | **missing** |
+| Pepsi Plastic | supplied (`p25-plastic.webp`) | live, ₦500 to ₦12,000 |
+| Pepsi Bottle | supplied (`p25-bottle.webp`) | **missing** |
+| Pepsi Can | supplied (`p25-can.webp`) | **missing** |
+| Malt Plastic | supplied (`p26-plastic.webp`) | **missing** |
+| Malt Bottle | supplied (`p26-bottle.webp`) | live, ₦500 to ₦10,800 |
+| Malt Can | supplied (`p26-can.webp`) | **missing** |
+| Desperados Bottle | **still missing**, product photo shows | live, ₦1,000 |
+| Desperados Can | **still missing**, product photo shows | live, ₦1,000 |
 
 When a price and size are approved, the size is added to the product as a normal option carrying
 that packaging; the chip turns buyable with no further code change. When a photograph arrives it
