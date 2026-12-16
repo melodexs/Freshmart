@@ -1,36 +1,51 @@
 # Proposed production data update for drink packaging
 
 **Status: not executed. Awaiting the CEO's approval.** Nothing here has been written to
-production, and no database was opened.
+production, no database was opened and no request has been sent to the admin API.
 
-PR #42 changes code only. The four drinks already exist in the catalogue with the options the
-shop actually sells, so the only write needed is to tag each existing option with the packaging
-it already is. No new option, price, size, stock or photo is proposed.
+PR #42 changes code only. The four drinks already exist with the options the shop sells, so the
+only write needed is to tag each existing option with the packaging it already is. No new
+option, price, size, stock or photo is proposed.
 
 ## The four products, by their exact production ids
 
-| Product | id | Current options (label to price) | Proposed `pack` |
+Read from the live catalogue on 16 December 2026, not from the repo's starter list.
+
+| Product | id | Options as they are now (label to price) | Proposed `pack` |
 |---|---|---|---|
 | Coca-Cola | `p13` | 1 plastic 500 · 6 plastics 3,000 · 12 plastics 6,000 · 24 plastics 12,000 | `Plastic` on all four |
 | Pepsi | `p25` | 1 plastic 500 · 6 plastics 3,000 · 12 plastics 6,000 · 24 plastics 12,000 | `Plastic` on all four |
 | Malt | `p26` | 1 bottle 500 · 6 bottles 2,800 · 12 bottles 5,500 · 24 bottles 10,800 | `Bottle` on all four |
 | Desperados | `desperado` | Bottle 1,000 · Can 1,000 | `Bottle` and `Can` |
 
-Prices, labels, compare-at prices, stock (untracked on all four), photos, `active`, `featured`
-and `sort` stay exactly as they are.
+All four are `active: true`, `featured: false`, `stock: null`, with empty `sub`, `brand` and
+`description`. Pepsi carries the emoji 🥤; the other three have none. Their photos are the
+`/media/...` paths below. None has a compare-at price.
 
 ## The calls, one per product
 
-`PUT /api/store/admin/products/{id}` with the product's current fields and its options repeated
-with the pack added. Coca-Cola:
+`PUT /api/store/admin/products/{id}`. Every field is repeated exactly as it is today, so the
+only difference between the request and the current record is the `pack` key. Omitting a field
+is not safe: the validator rebuilds the product from the body, so a missing `emoji` clears the
+emoji, a missing `description` clears the description and a missing `active` would re-activate
+a hidden product.
+
+Coca-Cola, `p13`:
 
 ```json
 {
   "id": "p13",
   "name": "Coca-Cola",
   "cat": "Drinks & Dairy",
-  "emoji": "🥤",
+  "sub": "",
+  "brand": "",
+  "emoji": "",
+  "description": "",
   "image": "/media/imd3bbe98b979f4546",
+  "stock": null,
+  "active": true,
+  "featured": false,
+  "sort": 12,
   "options": [
     {"label": "1 plastic", "price": 500, "pack": "Plastic"},
     {"label": "6 plastics", "price": 3000, "pack": "Plastic"},
@@ -40,16 +55,47 @@ with the pack added. Coca-Cola:
 }
 ```
 
-Pepsi (`p25`) is the same body with `"name": "Pepsi"` and `"image": "/media/imf6fc10a9db86c4fe"`.
-Malt (`p26`):
+Pepsi, `p25`:
+
+```json
+{
+  "id": "p25",
+  "name": "Pepsi",
+  "cat": "Drinks & Dairy",
+  "sub": "",
+  "brand": "",
+  "emoji": "🥤",
+  "description": "",
+  "image": "/media/imf6fc10a9db86c4fe",
+  "stock": null,
+  "active": true,
+  "featured": false,
+  "sort": 24,
+  "options": [
+    {"label": "1 plastic", "price": 500, "pack": "Plastic"},
+    {"label": "6 plastics", "price": 3000, "pack": "Plastic"},
+    {"label": "12 plastics", "price": 6000, "pack": "Plastic"},
+    {"label": "24 plastics", "price": 12000, "pack": "Plastic"}
+  ]
+}
+```
+
+Malt, `p26`:
 
 ```json
 {
   "id": "p26",
   "name": "Malt",
   "cat": "Drinks & Dairy",
-  "emoji": "🍺",
+  "sub": "",
+  "brand": "",
+  "emoji": "",
+  "description": "",
   "image": "/media/im561ac3369975fa73",
+  "stock": null,
+  "active": true,
+  "featured": false,
+  "sort": 25,
   "options": [
     {"label": "1 bottle", "price": 500, "pack": "Bottle"},
     {"label": "6 bottles", "price": 2800, "pack": "Bottle"},
@@ -59,14 +105,22 @@ Malt (`p26`):
 }
 ```
 
-Desperados (`desperado`):
+Desperados, `desperado`:
 
 ```json
 {
   "id": "desperado",
   "name": "Desperado",
   "cat": "Drinks & Dairy",
+  "sub": "",
+  "brand": "",
+  "emoji": "",
+  "description": "",
   "image": "/media/im7c1970b8cfa986a5",
+  "stock": null,
+  "active": true,
+  "featured": false,
+  "sort": 0,
   "options": [
     {"label": "Bottle", "price": 1000, "pack": "Bottle"},
     {"label": "Can", "price": 1000, "pack": "Can"}
@@ -74,26 +128,34 @@ Desperados (`desperado`):
 }
 ```
 
-The existing photo is repeated in each body on purpose. An update that leaves the photo out
-keeps the current one (there is a test for that), but naming it makes the change auditable.
+Desperados keeps both packagings at ₦1,000. The two prices are equal today and this update does
+not change either of them.
 
-## What this update does and does not do
+## How each requirement is met
 
-- Writes: one `options` array per product, gaining a `pack` key on options that already exist.
-- Does not touch: names, prices, labels, sizes, compare-at prices, stock, photos, categories,
-  the other 38 products, customers, orders, carts, payments or delivery settings.
-- No duplicates: every option keeps its own label and index, so nothing is added or merged.
-- Order history is unaffected: orders keep their own line snapshots and never read a product's
-  options again.
+- **Targets only these four.** Each call names one of `p13`, `p25`, `p26`, `desperado`. No other
+  id appears, and a `PUT` cannot create a product: an unknown id answers 404.
+- **Preserves every option, size and price.** Each `options` array repeats the same labels, in
+  the same order, with the same prices. No label or price is edited.
+- **Preserves stock and photos.** `stock: null` and the current `/media/...` path are sent
+  explicitly, so nothing is cleared.
+- **Adds only packaging.** The single added key is `pack`, on options that already exist.
+- **Cannot duplicate.** Nothing is appended to any array, and the validator replaces the
+  product's options wholesale, so a repeat run leaves the same four or two options.
+- **Touches nothing else.** No customer, order, cart, payment, delivery or category record is
+  read or written by this call.
 
 ## Rollback
 
-Repeat the same four calls with the `pack` key removed. `pack` is optional everywhere, so a
-product with no packs renders exactly as it does today, with the plain size picker. No schema
-change, no migration and no data loss either way.
+Repeat the same four calls with `pack` removed from each option. `pack` is optional everywhere,
+so a product without packs renders exactly as it does today with the plain size picker. No
+schema change, no migration and no data loss in either direction.
+
+The safer rollback is to re-send the current record untouched: capture the four products with
+`GET /api/store/admin/products` before the change, then `PUT` those captured bodies back.
 
 ## What this update will NOT make visible yet
 
-Coca-Cola, Pepsi and Malt will each show one packaging chip, because one is all the shop sells
-today. Desperados will show Bottle and Can. Extra packagings need, from the CEO, a price, a size
-and an approved photo before they can be offered; see the table in `docs/drink-variants.md`.
+Coca-Cola, Pepsi and Malt will each show a single packaging chip, because one is all the shop
+sells today. Desperados will show Bottle and Can. Extra packagings need a price, a size and an
+approved photo from the CEO before they can be offered; see the table in `docs/drink-variants.md`.

@@ -16,6 +16,13 @@ def run(coro):
     return asyncio.new_event_loop().run_until_complete(coro)
 
 
+# Test-only prices. The live shop sells Desperados Bottle and Can at N1,000 each (checked on
+# 16 December 2026). The fixture below deliberately prices the can differently so a test can
+# prove the price follows the packaging; no production price is copied or changed here.
+TEST_BOTTLE_PRICE = 1000
+TEST_CAN_PRICE = 1200
+
+
 def add_product(**fields):
     from app import db
 
@@ -29,8 +36,8 @@ def add_product(**fields):
         "description": "",
         "image": "/media/im7c1970b8cfa986a5",
         "options": [
-            {"label": "Bottle", "price": 1000, "pack": "Bottle"},
-            {"label": "Can", "price": 1200, "pack": "Can", "image": "/media/imcandec15"},
+            {"label": "Bottle", "price": TEST_BOTTLE_PRICE, "pack": "Bottle"},
+            {"label": "Can", "price": TEST_CAN_PRICE, "pack": "Can", "image": "/media/imcandec15"},
         ],
         "comparePrices": [None, None],
         "stock": None,
@@ -304,6 +311,7 @@ def test_a_label_that_does_not_name_the_packaging_gets_it_added(client):
     signed_in(client)
     add_product(
         options=[
+            # test-only prices, not the shop's: 50cl and 33cl are a shape no live drink has
             {"label": "50cl", "price": 700, "pack": "Bottle"},
             {"label": "33cl", "price": 600, "pack": "Can"},
         ],
@@ -472,3 +480,110 @@ def test_an_update_that_omits_the_photo_keeps_the_existing_one(client, monkeypat
     after = run(db.get_product("desperado"))
     assert after["image"] == before["image"]
     assert [o["price"] for o in after["options"]] == [o["price"] for o in before["options"]]
+
+
+def test_the_planned_update_changes_only_the_packaging(client, monkeypatch):
+    """The body in docs/drink-variants-production-update.md repeats every field on purpose.
+
+    This pins that: send the whole record with only `pack` added and nothing else moves. If a
+    future field were dropped from the plan, this test would catch the silent loss.
+    """
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    add_product(
+        emoji="\U0001f964",
+        description="Sold cold.",
+        brand="Desperado",
+        sub="Beer",
+        sort=31,
+        featured=True,
+        stock=7,
+        options=[
+            {"label": "Bottle", "price": 1000},
+            {"label": "Can", "price": 1000},
+        ],
+        comparePrices=[1200, None],
+    )
+    before = run(db.get_product("desperado"))
+    body = {
+        "id": before["id"],
+        "name": before["name"],
+        "cat": before["cat"],
+        "sub": before["sub"],
+        "brand": before["brand"],
+        "emoji": before["emoji"],
+        "description": before["description"],
+        "image": before["image"],
+        "stock": before["stock"],
+        "active": before["active"],
+        "featured": before["featured"],
+        "sort": before["sort"],
+        "options": [
+            {"label": "Bottle", "price": 1000, "pack": "Bottle", "was": 1200},
+            {"label": "Can", "price": 1000, "pack": "Can"},
+        ],
+    }
+    r = client.put(
+        "/api/store/admin/products/desperado", json=body, headers={"x-staff-key": "staff-key"}
+    )
+    assert r.status_code == 200, r.text
+    after = run(db.get_product("desperado"))
+
+    for field in (
+        "name",
+        "cat",
+        "sub",
+        "brand",
+        "emoji",
+        "description",
+        "image",
+        "stock",
+        "active",
+        "featured",
+        "sort",
+    ):
+        assert after[field] == before[field], (
+            f"{field} changed: {before[field]!r} -> {after[field]!r}"
+        )
+    assert [o["label"] for o in after["options"]] == [o["label"] for o in before["options"]]
+    assert [o["price"] for o in after["options"]] == [o["price"] for o in before["options"]]
+    assert after["comparePrices"] == before["comparePrices"]
+    assert [o.get("pack") for o in after["options"]] == ["Bottle", "Can"]
+
+
+def test_an_update_that_leaves_a_field_out_clears_it(client, monkeypatch):
+    """Why the plan repeats every field: the validator rebuilds the product from the body."""
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    add_product(emoji="\U0001f964", description="Sold cold.")
+    body = {
+        "id": "desperado",
+        "name": "Desperado",
+        "cat": "Drinks & Dairy",
+        "options": [
+            {"label": o["label"], "price": o["price"], "pack": o.get("pack")}
+            for o in run(db.get_product("desperado"))["options"]
+        ],
+    }
+    r = client.put(
+        "/api/store/admin/products/desperado", json=body, headers={"x-staff-key": "staff-key"}
+    )
+    assert r.status_code == 200, r.text
+    after = run(db.get_product("desperado"))
+    assert after["emoji"] == "" and after["description"] == ""
+
+
+def test_the_starter_list_can_never_overwrite_a_live_price(client):
+    """Prices in the repo's products.py are starter values only; the database is the truth."""
+    from app import catalogue, db
+
+    product = run(db.get_product("p13"))
+    product["options"] = [{"label": "1 plastic", "price": 5000, "pack": "Plastic"}]
+    run(db.save_product(product))
+    assert run(catalogue.seed_if_empty()) == 0
+    live = run(db.get_product("p13"))
+    assert live["options"][0]["price"] == 5000, "a restart must not restore the starter price"

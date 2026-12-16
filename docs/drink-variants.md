@@ -51,6 +51,22 @@ Saving sends `pack` and `image` per option; nothing else in the editor changed.
 - No packaging photos yet: see the missing list in the pull request. Until they arrive, a variant
   without a photo shows the product's own photo rather than a fake one.
 
+## Where prices come from, and why two sets of numbers exist
+
+The database is the only source of truth for prices. `apps/api/app/products.py` is a starter
+list that is copied in **once**, when the catalogue is empty; `catalogue.seed_if_empty()`
+returns 0 the moment any product exists, so a restart or a deploy can never restore a starter
+price over a price the shop has set. That is why the repo's starter values for Coca-Cola, Pepsi
+and Malt (450 / 2,400 / 4,700 / 9,200 and 500 / 2,800 / 5,500 / 10,800) are older than what the
+live shop charges (500 / 3,000 / 6,000 / 12,000): the owner changed them in the admin, and the
+admin's values win. A test in `tests/test_variants.py` pins this by editing a price, running the
+seed again and asserting the edit survives.
+
+The test fixtures are a third, deliberately separate set. `TEST_BOTTLE_PRICE` and
+`TEST_CAN_PRICE` in `tests/test_variants.py` are synthetic: the can is priced differently from
+the bottle so a test can prove the price follows the packaging. Production sells both Desperados
+packagings at 1,000, and no test value is ever written to the shop.
+
 ## Packaging per brand today, and what is still needed
 
 Read from the live catalogue on 16 December 2026, not assumed:
