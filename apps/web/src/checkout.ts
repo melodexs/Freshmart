@@ -12,6 +12,7 @@ import {
   subtotal,
   appliedDiscount,
   total,
+  lineName,
 } from "./cart";
 import type { MonnifyPayment, PayMethod, PlacedOrder } from "./types";
 
@@ -109,7 +110,7 @@ function renderReview(): void {
           "div",
           { class: "grow" },
           h("div", { class: "name", text: l.product.name }),
-          h("div", { class: "sub", text: `${l.option.label} · ${money(l.unitPrice)} each` }),
+          h("div", { class: "sub", text: `${lineName(l.option)} · ${money(l.unitPrice)} each` }),
           l.note && h("div", { class: "sub", style: "font-style:italic;", text: `"${l.note}"` }),
           h("div", { class: "stepper", style: "margin-top:6px;" }, dec, h("span", { text: String(l.qty) }), inc),
         ),
