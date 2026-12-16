@@ -321,3 +321,154 @@ def test_a_label_that_does_not_name_the_packaging_gets_it_added(client):
         "Desperado (Bottle, 50cl)",
         "Desperado (Can, 33cl)",
     ]
+
+
+def test_admin_can_clear_a_variant_photo(client, monkeypatch):
+    """Replacing a photo is an upload; removing one must leave the size and packaging alone."""
+    from app import config
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    client.post(
+        "/api/store/admin/products",
+        json={
+            "id": "fanta",
+            "name": "Fanta",
+            "cat": "Drinks & Dairy",
+            "options": [
+                {
+                    "label": "1 can",
+                    "price": 700,
+                    "pack": "Can",
+                    "image": "/media/im0123456789abcdef",
+                }
+            ],
+        },
+        headers={"x-staff-key": "staff-key"},
+    )
+    r = client.put(
+        "/api/store/admin/products/fanta",
+        json={
+            "id": "fanta",
+            "name": "Fanta",
+            "cat": "Drinks & Dairy",
+            "options": [{"label": "1 can", "price": 700, "pack": "Can", "image": ""}],
+        },
+        headers={"x-staff-key": "staff-key"},
+    )
+    assert r.status_code == 200, r.text
+    from app import db
+
+    saved = run(db.get_product("fanta"))
+    assert saved["options"] == [{"label": "1 can", "price": 700, "pack": "Can"}]
+
+
+def test_editing_a_plain_product_leaves_its_options_exactly_as_they_were(client, monkeypatch):
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    before = run(db.get_product("p1"))
+    body = {
+        "id": "p1",
+        "name": before["name"],
+        "cat": before["cat"],
+        "options": [
+            {"label": o["label"], "price": o["price"], "pack": "", "image": ""}
+            for o in before["options"]
+        ],
+        "stock": "",
+    }
+    r = client.put("/api/store/admin/products/p1", json=body, headers={"x-staff-key": "staff-key"})
+    assert r.status_code == 200, r.text
+    after = run(db.get_product("p1"))
+    assert after["options"] == before["options"]
+    assert all("pack" not in o and "image" not in o for o in after["options"])
+    assert after["price"] == before["price"] if "price" in before else True
+
+
+def test_changing_a_variant_price_keeps_its_photo_and_packaging(client, monkeypatch):
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    client.post(
+        "/api/store/admin/products",
+        json={
+            "id": "fanta",
+            "name": "Fanta",
+            "cat": "Drinks & Dairy",
+            "options": [
+                {
+                    "label": "1 can",
+                    "price": 700,
+                    "pack": "Can",
+                    "image": "/media/im0123456789abcdef",
+                }
+            ],
+        },
+        headers={"x-staff-key": "staff-key"},
+    )
+    r = client.put(
+        "/api/store/admin/products/fanta",
+        json={
+            "id": "fanta",
+            "name": "Fanta",
+            "cat": "Drinks & Dairy",
+            "options": [
+                {
+                    "label": "1 can",
+                    "price": 750,
+                    "pack": "Can",
+                    "image": "/media/im0123456789abcdef",
+                }
+            ],
+        },
+        headers={"x-staff-key": "staff-key"},
+    )
+    assert r.status_code == 200, r.text
+    saved = run(db.get_product("fanta"))
+    assert saved["options"][0]["price"] == 750
+    assert saved["options"][0]["image"] == "/media/im0123456789abcdef"
+    assert saved["options"][0]["pack"] == "Can"
+
+
+def test_a_variant_photo_is_the_one_the_page_offers(client):
+    add_product()
+    html = client.get("/product/desperado").text
+    rows = options_of(html)
+    assert [r["image"] for r in rows] == ["", "/media/imcandec15"]
+    # the product photo is still the fallback for the variant that has no picture of its own
+    assert 'data-base-photo="/media/im7c1970b8cfa986a5"' in html
+
+
+def test_packaging_chips_wrap_on_a_phone(client):
+    css = client.get("/static/premium.css").text
+    rule = re.search(r"\.pack-select\{[^}]*\}", css)
+    assert rule and "flex-wrap:wrap" in rule.group(0)
+    assert "@media (max-width:520px)" in css
+
+
+def test_an_update_that_omits_the_photo_keeps_the_existing_one(client, monkeypatch):
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    add_product()
+    before = run(db.get_product("desperado"))
+    assert before["image"], "the drink under test should already have a photo"
+    body = {
+        "id": "desperado",
+        "name": before["name"],
+        "cat": before["cat"],
+        "options": [
+            {"label": o["label"], "price": o["price"], "pack": o["pack"]} for o in before["options"]
+        ],
+    }
+    r = client.put(
+        "/api/store/admin/products/desperado", json=body, headers={"x-staff-key": "staff-key"}
+    )
+    assert r.status_code == 200, r.text
+    after = run(db.get_product("desperado"))
+    assert after["image"] == before["image"]
+    assert [o["price"] for o in after["options"]] == [o["price"] for o in before["options"]]

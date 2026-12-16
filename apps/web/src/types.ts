@@ -3,6 +3,10 @@
 export interface ProductOption {
   label: string;
   price: number;
+  /** The packaging this size comes in (Bottle, Plastic, Can). Absent on drinks that have one only. */
+  pack?: string;
+  /** This size's own picture, when the shop has one for it. Falls back to the product photo. */
+  image?: string;
 }
 
 export interface Product {

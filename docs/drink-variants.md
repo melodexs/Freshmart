@@ -50,3 +50,37 @@ Saving sends `pack` and `image` per option; nothing else in the editor changed.
   Desperados as bottle and can. Nothing else is shown.
 - No packaging photos yet: see the missing list in the pull request. Until they arrive, a variant
   without a photo shows the product's own photo rather than a fake one.
+
+## Packaging per brand today, and what is still needed
+
+Read from the live catalogue on 16 December 2026, not assumed:
+
+| Brand | Packaging the shop sells | Options as they are | Still needed before more can be offered |
+|---|---|---|---|
+| Coca-Cola (`p13`) | Plastic | 1/6/12/24 plastics, 500 / 3,000 / 6,000 / 12,000 | Bottle: price, size, photo. Can: price, size, photo. |
+| Pepsi (`p25`) | Plastic | 1/6/12/24 plastics, 500 / 3,000 / 6,000 / 12,000 | Bottle: price, size, photo. Can: price, size, photo. |
+| Malt (`p26`) | Bottle | 1/6/12/24 bottles, 500 / 2,800 / 5,500 / 10,800 | Plastic: price, size, photo. Can: price, size, photo. |
+| Desperados (`desperado`) | Bottle and Can | Bottle 1,000, Can 1,000 | Can: approved photo. Both prices stay 1,000 unless the CEO changes them. |
+
+No packaging has been added and no price has been changed. A packaging with no approved photo
+shows the product's own photo, which is the current state for every variant; the moment a photo
+is uploaded to that option through the admin editor, that packaging shows it.
+
+## Cart and orders name the packaging
+
+The cart is keyed `productId|optionIndex`, so two packagings of one drink are two lines and can
+never merge. Both the cart drawer and the order line read `Packaging, size` when the size label
+does not already say the packaging, so `Desperado (Can)` and `Desperado (Can, 33cl)` are
+distinguishable in the cart, the order and the customer's order history.
+
+## Admin editor
+
+Each size row in the product editor has a packaging dropdown (No packaging, Bottle, Plastic,
+Can), a photo button that uploads through the shop's own image endpoint, a thumbnail preview of
+the current photo, and a cross that removes it. Editing a product that has no packaging leaves
+its options exactly as they were; there are tests for that.
+
+## The production update
+
+Code alone changes nothing in the catalogue. The exact, unexecuted production write is written
+out in `docs/drink-variants-production-update.md`, with ids, bodies, effect and rollback.

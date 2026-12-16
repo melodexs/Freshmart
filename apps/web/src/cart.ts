@@ -57,6 +57,12 @@ export function clearCart(): void {
   rehydrateGrid();
 }
 
+/** How a line reads: the packaging first, unless the size already says it ("1 plastic"). */
+export function lineName(option: { label: string; pack?: string }): string {
+  if (!option.pack || option.label.toLowerCase().includes(option.pack.toLowerCase())) return option.label;
+  return `${option.pack}, ${option.label}`;
+}
+
 export function lines(): CartLine[] {
   return Array.from(cart.entries()).map(([key, e]) => {
     const option = e.product.options[e.optionIndex];
@@ -241,7 +247,7 @@ function renderDrawer(): void {
           "div",
           { class: "grow" },
           h("div", { class: "name", text: l.product.name }),
-          h("div", { class: "sub", text: `${l.option.label} · ${l.qty} × ${money(l.unitPrice)}` }),
+          h("div", { class: "sub", text: `${lineName(l.option)} · ${l.qty} × ${money(l.unitPrice)}` }),
           l.note && h("div", { class: "sub", style: "font-style:italic;", text: `"${l.note}"` }),
         ),
         h(

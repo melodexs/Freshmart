@@ -163,7 +163,7 @@ function page({ packs, options, basePhoto }) {
   };
   vm.createContext(context);
   vm.runInContext(source, context);
-  return { context, group, select, media, img, price, unit, document, card };
+  return { context, group, select, media, img, price, unit, document, card, chips: group.children };
 }
 
 const DESPERADO = {
@@ -246,4 +246,21 @@ test("a single-packaging drink starts on that packaging", () => {
   assert.equal(group.children.length, 1);
   assert.equal(group.children[0].getAttribute("aria-checked"), "true");
   assert.equal(img.getAttribute("src"), "/media/imcokeplastic");
+});
+
+test("going back to the first packaging restores its own photo", () => {
+  const { context, document, select, chips, img } = page({
+    packs: ["Bottle", "Can"],
+    options: [
+      { label: "Bottle", pack: "Bottle", price: 1000, image: "/media/imbottle1" },
+      { label: "Can", pack: "Can", price: 1000, image: "/media/imcan00002" },
+    ],
+    basePhoto: "/media/improduct",
+  });
+  context.globalThis.FreshmartVariants.initVariants(document);
+  chips.find((c) => c.getAttribute("data-pack") === "Can").dispatchEvent({ type: "click" });
+  assert.equal(img.getAttribute("src"), "/media/imcan00002");
+  chips.find((c) => c.getAttribute("data-pack") === "Bottle").dispatchEvent({ type: "click" });
+  assert.equal(img.getAttribute("src"), "/media/imbottle1");
+  assert.equal(select.selectedIndex, 0);
 });

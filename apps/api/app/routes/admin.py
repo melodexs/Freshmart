@@ -111,7 +111,12 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
     stock = None if stock_raw in (None, "") else clean_int(stock_raw, 0, 1_000_000)
     if stock_raw not in (None, "") and stock is None:
         return None, "Stock must be a whole number, or left empty to not track it."
-    image = clean_text(b.get("image"), 300)
+    # An update that does not mention the photo keeps the one already on the product, so a
+    # script or an older form can never wipe it by accident.
+    if b.get("image") is None and existing:
+        image = existing.get("image", "")
+    else:
+        image = clean_text(b.get("image"), 300)
     if image and not (
         MEDIA_RE.fullmatch(image)
         or image.startswith("/static/products/")
