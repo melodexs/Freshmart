@@ -26,25 +26,55 @@ jobs:
     # The suite above runs on the JSON store. This job runs the Monnify payment tests against a
     # real PostgreSQL, so the jsonb merge, the history lookup and the atomic settlement are
     # exercised where they actually run in production.
+    #
+    # The database is started by a step rather than as a `services:` container on purpose. GitHub
+    # pulls a service image before any step runs, so a `docker login` step could never
+    # authenticate that first pull, and Docker Hub answers anonymous pulls from shared runner
+    # addresses with HTTP 429. Here the login (or the mirror) happens before the pull.
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/api
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ogs_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/ogs_test
       PGSSLMODE: disable
     steps:
       - uses: actions/checkout@v4
+      - name: Start PostgreSQL 16
+        env:
+          # Optional. When both are set, the official image is pulled from Docker Hub with an
+          # access token, which lifts the anonymous rate limit. When they are not set, the same
+          # image is pulled from Google's Docker Hub mirror instead. Neither path is skipped:
+          # without a working database the job fails.
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="mirror.gcr.io/library/postgres:16"
+          if [ -n "${DOCKERHUB_TOKEN:-}" ] && [ -n "${DOCKERHUB_USERNAME:-}" ]; then
+            image="postgres:16"
+            echo "Pulling $image from Docker Hub as $DOCKERHUB_USERNAME"
+            printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          else
+            echo "No Docker Hub token configured; pulling $image, the same image on another registry"
+          fi
+          for attempt in 1 2 3; do
+            if docker pull "$image"; then break; fi
+            if [ "$attempt" = 3 ]; then echo "Could not pull $image"; exit 1; fi
+            echo "Pull failed, retrying in 10s"; sleep 10
+          done
+          docker run -d --name postgres -p 5432:5432 \
+            -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ogs_test "$image"
+          for i in $(seq 1 30); do
+            if docker exec postgres pg_isready -U postgres -d ogs_test >/dev/null 2>&1; then
+              echo "PostgreSQL 16 is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "PostgreSQL did not become ready"
+          docker logs postgres
+          exit 1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -53,6 +83,9 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Payment tests on PostgreSQL
         run: python -m pytest -q tests/test_monnify_postgres.py tests/test_notifications_postgres.py
+      - name: PostgreSQL log when the tests fail
+        if: failure()
+        run: docker logs postgres || true
 
   web:
     runs-on: ubuntu-latest
