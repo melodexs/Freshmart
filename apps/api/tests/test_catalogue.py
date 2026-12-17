@@ -33,7 +33,7 @@ def run(coro):
 def test_empty_catalogue_is_seeded_with_the_starter_products(client):
     from app import db
 
-    assert run(db.count_products()) == 36
+    assert run(db.count_products()) == 37
 
 
 def test_seeding_never_overwrites_an_admins_edits(client):

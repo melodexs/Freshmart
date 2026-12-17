@@ -23,6 +23,7 @@ owner is listed as such: these are not open-licence photographs, so they are not
 | `hollandia-yoghurt.webp` | Hollandia Yoghurt | product photo | photograph | 17 Dec 2026 | |
 | `5-alive.webp` | 5 Alive | product photo | photograph | 17 Dec 2026 | |
 | `chivita-exotic.webp` | Chivita Exotic | product photo | photograph | 17 Dec 2026 | shelf photo cropped at 80% so the whole carton is in frame and the shop's own price label is out |
+| `desperado.webp` | Desperado | product photo | photograph from the shop's own catalogue (production `/media/im7c1970b8cfa986a5`, 493 x 900 WebP) | 17 Dec 2026 | the picture the live shop already shows for this product; fetched read-only, no stock-agency metadata, white corners, padded to 800 square. No packaging photographs exist, so Bottle and Can fall back to it |
 | `monster-energy.webp` | Monster Energy Drink | product photo | **promotional artwork** | 17 Dec 2026 | branded marketing render, not a photograph of the product. Not to be described as product photography |
 
 Missing on purpose, so the product photo or the drawn artwork shows instead:
@@ -33,5 +34,6 @@ Missing on purpose, so the product photo or the drawn artwork shows instead:
   480 x 813 studio photograph with no watermark, and is now the Plastic photograph.
 - Amstel Malta Bottle and Plastic: no photograph supplied. The product's own picture is the
   unbranded malt picture it has always had, so no brand is claimed for it.
-- Desperados Bottle and Can: no photograph supplied.
+- Desperados Bottle and Can: no packaging photograph supplied, so the product's own photograph shows
+  for both packagings.
 - Orijin Bitters: supplied photograph is the bottle and its box on white, with no mark.

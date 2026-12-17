@@ -72,7 +72,9 @@ Photographs in use, one per packaging, each in its own slot and nowhere else:
 - Black Bullet, Hollandia Yoghurt, 5 Alive, Chivita Exotic and Orijin Bitters: their own product
   photograph. Monster Energy Drink has branded marketing artwork, labelled as promotional artwork
   and never described as product photography.
-- Desperados has no photograph, and is not part of this branch's seed catalogue.
+- Desperados is a real catalogue record in this branch (`desperado`, Drinks & Dairy), restored
+  from the live shop with its Bottle and Can at ₦1,000 each and no Plastic at all. It carries the
+  shop's own product photograph and no packaging photographs yet, so both slots stay empty.
 
 Empty slots fall back to the product photograph on purpose: Amstel Malta Bottle and Plastic, which
 is why the selling Amstel Malta page shows the product photo. The Coca-Cola plastic picture was

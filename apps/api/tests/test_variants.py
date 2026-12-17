@@ -1233,6 +1233,123 @@ def test_the_six_unconfirmed_drinks_cannot_be_bought_even_directly(client):
         assert "no longer available" in r.json()["error"]
 
 
+# ---------------------------------------------------------------------------
+# Desperados: restored as a real catalogue record, not a test fixture
+#
+# The live shop sells Desperados by the bottle and by the can at N1,000 each, and offers no plastic
+# at all. The branch used to carry it only as a fixture, which meant a CEO opening the branch saw no
+# Desperados anywhere. These tests hold the real record to the live shop's shape.
+# ---------------------------------------------------------------------------
+
+DESPERADOS = "desperado"
+
+
+def test_desperados_is_in_the_product_data_source(client):
+    from app.products import PRODUCTS
+
+    by_id = {p["id"]: p for p in PRODUCTS}
+    assert DESPERADOS in by_id, "Desperados is missing from the product data source"
+    product = by_id[DESPERADOS]
+    assert product["name"] == "Desperado"
+    assert product["cat"] == "Drinks & Dairy"
+    assert set(product["packImages"]) == {"Bottle", "Can"}, "Desperados must never offer Plastic"
+    assert "Plastic" not in product["packImages"]
+
+
+def test_desperados_comes_back_from_the_product_api(client):
+    body = client.get("/api/products").json()
+    product = next((p for p in body["products"] if p["id"] == DESPERADOS), None)
+    assert product, "Desperados is not served by the product API"
+    assert [o["label"] for o in product["options"]] == ["Bottle", "Can"]
+    assert [o["price"] for o in product["options"]] == [1000, 1000]
+    assert "Plastic" not in (product.get("packImages") or {})
+
+
+def test_desperados_is_on_the_drinks_shelf_and_links_to_its_own_page(client):
+    grid = client.get("/ui/products?cat=Drinks%20%26%20Dairy").text
+    assert "Desperado" in grid
+    assert "/product/desperado" in grid
+
+
+def test_desperados_has_its_own_page_showing_only_bottle_and_can(client):
+    page = client.get("/product/desperado")
+    assert page.status_code == 200
+    assert "Desperado" in page.text
+    assert packs_shown(page.text) == ["Bottle", "Can"]
+    assert all(available for _, available, _ in chip_states(page.text)), "both are buyable today"
+
+
+def test_desperados_uses_its_own_product_photograph_and_empty_packaging_slots(client):
+    """The live product photo, and no packaging photo is invented to fill the two slots."""
+    from app import db, templating
+
+    product = run(db.get_product(DESPERADOS))
+    assert product["packImages"] == {"Bottle": "", "Can": ""}
+    assert templating.photo_for(product) == "/static/products/desperado.webp"
+    page = client.get("/product/desperado").text
+    assert "/static/products/desperado.webp" in page
+
+
+def test_admin_can_edit_desperados(client, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    headers = {"x-staff-key": "staff-key"}
+    listed = client.get("/api/store/admin/products", headers=headers)
+    assert listed.status_code == 200
+    product = next((p for p in listed.json()["products"] if p["id"] == DESPERADOS), None)
+    assert product, "Desperados is not in the admin product list"
+    r = client.put(
+        f"/api/store/admin/products/{DESPERADOS}",
+        json={
+            "id": DESPERADOS,
+            "name": "Desperado",
+            "cat": "Drinks & Dairy",
+            "packImages": {"Bottle": "", "Can": ""},
+            "options": [
+                {"label": "Bottle", "price": 1000, "pack": "Bottle"},
+                {"label": "Can", "price": 1000, "pack": "Can"},
+            ],
+        },
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    assert [o["label"] for o in r.json()["product"]["options"]] == ["Bottle", "Can"]
+
+
+def test_bottle_and_can_are_sold_as_two_separate_lines(client):
+    signed_in(client)
+    r = place(
+        client,
+        [
+            {"productId": DESPERADOS, "optionIndex": 0, "qty": 1},
+            {"productId": DESPERADOS, "optionIndex": 1, "qty": 2},
+        ],
+    )
+    assert r.status_code == 200, r.text
+    order = r.json()["order"]
+    names = [item["name"] for item in order["items"]]
+    assert len(names) == 2, names
+    assert any("Bottle" in n for n in names) and any("Can" in n for n in names)
+
+
+def test_desperados_plastic_cannot_be_ordered_because_it_does_not_exist(client):
+    """There are only two options, so a third index is not a packaging at all."""
+    signed_in(client)
+    r = place(client, [{"productId": DESPERADOS, "optionIndex": 2, "qty": 1}])
+    assert r.status_code == 400
+    assert "no longer available" in r.json()["error"]
+
+
+def test_a_forged_plastic_pack_is_ignored_because_the_option_decides(client):
+    """A client cannot talk its way into a Plastic line: the packaging comes from the option."""
+    signed_in(client)
+    r = place(client, [{"productId": DESPERADOS, "optionIndex": 0, "qty": 1, "pack": "Plastic"}])
+    assert r.status_code == 200, r.text
+    assert "Plastic" not in r.json()["order"]["items"][0]["name"]
+
+
 def test_orijin_bitters_uses_the_ceo_supplied_photograph(client):
     """The Google Images screenshot is gone; the supplied bottle photograph is what shows."""
     from app import db, templating

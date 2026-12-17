@@ -414,6 +414,20 @@ PRODUCTS: list[dict] = [
         "options": [{"label": "Size to be confirmed"}],
     },
     {
+        # The live shop sells Desperados by the bottle and by the can, and only those two, so it is
+        # restored here exactly as it stands in production: same id, same name, same two prices, and
+        # no Plastic slot at all. No size, volume, stock or availability is invented.
+        "id": "desperado",
+        "name": "Desperado",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍺",
+        "packImages": {"Bottle": "", "Can": ""},
+        "options": [
+            {"label": "Bottle", "pack": "Bottle", "price": 1000},
+            {"label": "Can", "pack": "Can", "price": 1000},
+        ],
+    },
+    {
         "id": "p27",
         "name": "Dudu (Milky Drink)",
         "cat": "Drinks & Dairy",

@@ -270,8 +270,8 @@ can is used, because one product cannot wear three brands.
 | Amstel Malta Plastic | missing, product photo shows | **missing** |
 | Amstel Malta Bottle | missing, product photo shows | live, ₦500 to ₦10,800 |
 | Amstel Malta Can | supplied (`p26-can.webp`) | **missing** |
-| Desperados Bottle | missing, product photo shows | live, ₦1,000 |
-| Desperados Can | missing, product photo shows | live, ₦1,000 |
+| Desperados Bottle | product photo (`desperado.webp`), no packaging photo | live, ₦1,000 |
+| Desperados Can | product photo (`desperado.webp`), no packaging photo | live, ₦1,000 |
 
 A coming-soon chip is disabled, so its photograph is visible in the admin editor but not to a
 customer until that packaging has a priced size. Nothing is borrowed or invented to fill a gap.

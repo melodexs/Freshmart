@@ -46,6 +46,7 @@ ART: dict[str, tuple[str, str, str, str]] = {
     "5-alive": ("bottle", "#f28c28", "#c25a10", "5 ALIVE"),
     "chivita-exotic": ("pack", "#f7e07a", "#c88a12", "CHIVITA"),
     "orijin-bitters": ("bottle", "#f0e6d2", "#8a5a1a", "ORIJIN"),
+    "desperado": ("bottle", "#1f4a2a", "#c8a63a", "DESPERADO"),
     "p28": ("perfume", "#e9c3e0", "#8f3a7a", ""),
 }
 
