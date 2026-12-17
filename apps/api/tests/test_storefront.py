@@ -30,31 +30,35 @@ def cards(html):
     return re.findall(r'data-product-id="([^"]+)"', html)
 
 
-def test_home_has_the_brief_headline_and_both_buttons(client):
+def test_home_has_the_approved_headline_and_both_buttons(client):
     h = client.get("/").text
-    # The visible words must be the brief's headline; styling tags (the gold italic word) don't count.
+    # The visible words must be the approved identity's slogan; styling tags don't count.
     heading = re.search(r"<h1>(.*?)</h1>", h, re.S).group(1)
-    assert (
-        " ".join(re.sub(r"<[^>]+>", " ", heading).split())
-        == "Everything fresh. Everything you need."
-    )
-    assert "Shop now" in h and "Explore categories" in h
-    assert "Quality products delivered conveniently to your doorstep" in h
+    assert " ".join(re.sub(r"<[^>]+>", " ", heading).split()) == "Shop Smart. Live Better."
+    assert "Start shopping" in h and "See the bakery" in h
+    assert "Okwui&#39;s Grocery Store" in h and "Grocery Store" in h
 
 
 def test_home_nav_has_every_link_the_brief_asks_for(client):
     h = client.get("/").text
-    for label in ("Shop", "Categories", "Offers", "About", "Contact"):
-        assert f">{label}</a>" in h
+    from app import catalogue
+
+    # Department navigation is built from the real catalogue, plus the shop-wide entries.
+    for cat in run(catalogue.categories()):
+        assert cat.replace("&", "&amp;") in h, f"{cat} missing from the navigation"
+    for label in ("All categories", "Special offers"):
+        assert label in h
     assert 'type="search"' in h and 'id="cartCount"' in h
+    # Account, orders and tracking stay reachable from the header.
+    for element in ("ordersBtn", "trackBtn", "account-area", "ogsMenuBtn", "ogsDrawer"):
+        assert f'id="{element}"' in h
 
 
 def test_offers_link_points_at_a_destination_that_still_exists(client):
     h = client.get("/").text
-    assert 'href="/#offers"' not in h, "the shelves section it pointed at was removed"
-    assert 'href="/#catalog">Offers</a>' in h
-    # every other nav destination still resolves to a real element on the page
-    for anchor_id in ("catalog", "categories", "about", "contact"):
+    assert 'href="/#offers"' in h, "the offers entry links to the offers section"
+    # every nav destination resolves to a real element on the page
+    for anchor_id in ("catalog", "categories", "offers", "about", "contact", "bakery"):
         assert f'id="{anchor_id}"' in h
 
 
@@ -92,35 +96,38 @@ def test_a_new_category_in_the_admin_makes_a_new_card(client):
     assert "Meat &amp; Fish" in client.get("/").text
 
 
-def test_the_home_page_shows_no_product_shelves(client):
+def test_the_home_page_shelves_show_real_products_only(client):
+    """The directive restores featured, popular, offers, bakery and drinks sections.
+    Every card in them must be a real product with its real price."""
+    from app import catalogue
+
     h = client.get("/").text
-    assert "Best sellers" not in h and "Special offers" not in h, (
-        "the shelves were removed from the homepage"
-    )
+    assert "Popular right now" in h and "Special offers" in h and "Bread, fresh from the shelf" in h
+    assert "Cold drinks, clear choices" in h
+    real = {p["id"] for p in run(catalogue.all_products())}
+    shelf_cards = set(cards(h.split('id="featured"')[1].split('id="offers"')[0])) if 'id="featured"' in h else set()
+    assert shelf_cards and shelf_cards <= real, "featured cards must be real catalogue products"
+    # No invented social proof or fake urgency anywhere on the page.
+    low = h.lower()
+    for invented in ("verified buyer", "5 stars", "hurry", "only today", "limited time"):
+        assert invented not in low
 
 
-def test_shelves_stay_off_the_home_page_even_once_there_is_real_data(client):
+def test_a_discount_only_appears_when_a_real_comparison_price_exists(client):
+    """No shelf may show a reduction the catalogue cannot back up."""
+    from app import catalogue
+
+    before = client.get("/").text
+    assert "% off" not in before, "nothing is discounted in a fresh catalogue"
     edit(
         "p3",
         comparePrices=[900]
         + [None]
         * (len(run(__import__("app.db", fromlist=["db"]).get_product("p3"))["options"]) - 1),
     )
-    client.post("/api/auth/signup", json=SIGNUP)
-    client.post(
-        "/api/orders",
-        json={
-            "items": [{"productId": "p5", "optionIndex": 0, "qty": 2}],
-            "address": "12 Market Rd",
-            "phone": "08022222222",
-            "city": "Otukpo",
-            "payMethod": "delivery",
-        },
-    )
-    h = client.get("/").text
-    # The shelf data still exists for the catalogue, but the homepage no longer renders shelves.
-    assert "Best sellers" not in h and "Special offers" not in h and "New arrivals" not in h
-    assert run(__import__("app.catalogue", fromlist=["catalogue"]).shelf(section="best"))
+    after = client.get("/").text
+    assert "% off" in after, "a real comparison price must surface as a genuine reduction"
+    assert run(catalogue.shelf(section="offers")), "the offers shelf now has a real product"
 
 
 def test_the_home_page_never_invents_reviews_and_the_newsletter_is_real(client):
@@ -137,11 +144,11 @@ def test_the_home_page_never_invents_reviews_and_the_newsletter_is_real(client):
 def test_trust_faq_and_contact_sections_exist(client):
     h = client.get("/").text
     for t in (
-        "Why shop with OGS",
-        "Questions, answered",
+        "Delivery you can plan around",
+        "Before you order",
         "Get in touch",
-        "Quality groceries",
-        "Reliable delivery",
+        "Track every order",
+        "Pay on Delivery",
     ):
         assert t in h
     assert "We never ask for card details" in h
@@ -166,7 +173,8 @@ def test_bank_transfer_is_only_advertised_when_an_account_is_set(client):
 
     assert "bank transfer" in client.get("/").text.lower()
     run(db.set_setting("bank_details", {}))
-    assert "bank transfer" not in client.get("/").text.lower().split("why shop with ogs")[0]
+    # Nothing above the trust section may advertise a transfer the store cannot accept.
+    assert "bank transfer" not in client.get("/").text.lower().split('id="about"')[0]
 
 
 def test_price_filter_in_the_grid(client):
