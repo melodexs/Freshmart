@@ -27,8 +27,9 @@
   Amstel Malta can photograph in its Can slot. The Malta Guinness and Maltina pictures are gone.
 - Fanta Plastic and Orijin Bitters use the clean photographs the CEO supplied. Coca-Cola Bottle
   carries the supplied glass-bottle photograph, still coming soon because no size is priced.
-  Coca-Cola Plastic has no approved photograph: every plastic file supplied so far carries a
-  dreamstime watermark, so its slot is empty and the product photo shows. The Chivita Exotic crop was widened
+  Coca-Cola Plastic now carries the CEO's clean plastic-bottle photograph. Its supplied JPEG
+  carried a painted white/grey checkerboard standing in for transparency, so the grid was removed
+  and the bottle composited on white, with the label left intact. The Chivita Exotic crop was widened
   from 72% to 80% so the whole carton is in frame.
 - Coca-Cola, Pepsi and Malt now list Plastic, Bottle and Can, and Desperados lists Bottle and Can
   only. The eight packaging photographs supplied on 16 December are in

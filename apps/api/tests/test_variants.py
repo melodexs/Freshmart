@@ -150,7 +150,7 @@ def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
     add_product(packImages={"Bottle": "", "Can": ""})
     expected = {
         "p13": {
-            "Plastic": "",
+            "Plastic": "/static/products/p13-plastic.webp",
             "Bottle": "/static/products/p13-bottle.webp",
             "Can": "/static/products/p13-can.webp",
         },
@@ -982,6 +982,7 @@ def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client)
         "fanta-bottle.webp",
         "fanta-can.webp",
         "fanta-plastic.webp",
+        "p13-plastic.webp",
         "p26-can.webp",
         "orijin-bitters.webp",
         "sprite-plastic.webp",
@@ -995,17 +996,16 @@ def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client)
 
 
 def test_a_packaging_without_a_photograph_shows_the_product_photograph(client):
-    """Coca-Cola plastic has no approved photo yet, so the page keeps the product photo."""
+    """Amstel Malta's bottle has no supplied photo, so the page keeps the product photo."""
     from app import db
 
-    add_product()
-    product = run(db.get_product("p13"))
-    assert product["packImages"]["Plastic"] == ""
-    html = client.get("/product/p13").text
+    product = run(db.get_product("p26"))
+    assert product["packImages"]["Bottle"] == ""
+    html = client.get("/product/p26").text
     slots = dict(re.findall(r'data-pack="([^"]+)"[^>]*data-pack-image="([^"]*)"', html))
-    assert slots["Plastic"] == ""
+    assert slots["Bottle"] == ""
     # the page carries the product photo as its base, which is what an empty slot falls back to
-    assert 'data-base-photo="/static/products/p13.webp"' in html
+    assert 'data-base-photo="/static/products/p26.webp"' in html
 
 
 def test_the_two_packagings_desperados_sells_switch_their_own_photograph(client):
@@ -1121,8 +1121,7 @@ def test_the_watermarked_and_mixed_brand_photos_are_not_used(client):
     assert not list(templating.PHOTO_DIR.glob("*maltina*")), "no Maltina picture may remain"
 
     coke = run(db.get_product("p13"))["packImages"]
-    assert coke["Plastic"] == "", "no Plastic photograph is approved, so the product photo shows"
-    assert not (templating.PHOTO_DIR / "p13-plastic.webp").exists()
+    assert coke["Plastic"] == "/static/products/p13-plastic.webp", "the clean bottle is in"
     malt = run(db.get_product("p26"))["packImages"]
     assert malt["Can"] == "/static/products/p26-can.webp", "the Amstel Malta can picture is in"
 
@@ -1288,7 +1287,9 @@ def test_amstel_malta_carries_only_its_own_brand_photograph(client):
 def test_the_new_photographs_are_in_their_own_slots(client):
     from app import db, templating
 
-    assert run(db.get_product("p13"))["packImages"]["Plastic"] == ""
+    assert run(db.get_product("p13"))["packImages"]["Plastic"] == (
+        "/static/products/p13-plastic.webp"
+    )
     assert run(db.get_product("fanta"))["packImages"]["Plastic"] == (
         "/static/products/fanta-plastic.webp"
     )
@@ -1328,7 +1329,7 @@ def test_the_glass_bottle_photograph_is_in_the_bottle_slot_only(client):
 
     coke = run(db.get_product("p13"))
     assert coke["packImages"]["Bottle"] == "/static/products/p13-bottle.webp"
-    assert coke["packImages"]["Plastic"] == "", "Plastic still has no approved picture"
+    assert coke["packImages"]["Plastic"] == "/static/products/p13-plastic.webp"
     assert coke["packImages"]["Can"] == "/static/products/p13-can.webp"
     path = templating.PHOTO_DIR / "p13-bottle.webp"
     assert path.is_file() and path.stat().st_size < 120 * 1024
@@ -1347,11 +1348,28 @@ def test_the_bottle_page_offers_the_glass_bottle_but_cannot_sell_it(client):
     assert run(db.get_product("p13"))["options"][0]["price"] == 450, "Plastic keeps its ₦450"
 
 
-def test_the_watermarked_plastic_picture_is_still_not_in_the_shop(client):
+def test_the_plastic_picture_is_the_clean_supplied_bottle(client):
+    """The watermarked dreamstime file is gone for good; the CEO's clean bottle is in its place."""
+    pytest.importorskip("PIL", reason="Pillow is only needed for this check")
+    from PIL import Image
+
     from app import db, templating
 
-    assert not (templating.PHOTO_DIR / "p13-plastic.webp").exists()
-    assert run(db.get_product("p13"))["packImages"]["Plastic"] == ""
-    # Plastic is still the packaging that sells, on the product photograph
-    page = client.get("/product/p13").text
-    assert 'data-base-photo="/static/products/p13.webp"' in page
+    coke = run(db.get_product("p13"))
+    assert coke["packImages"]["Plastic"] == "/static/products/p13-plastic.webp"
+    path = templating.PHOTO_DIR / "p13-plastic.webp"
+    assert path.is_file() and path.stat().st_size < 120 * 1024
+
+    im = Image.open(path).convert("RGB")
+    assert im.size == (800, 800), "square, like every other packaging photograph"
+    # the painted transparency checkerboard from the supplied JPEG must not survive
+    for corner in ((2, 2), (797, 2), (2, 797), (797, 797)):
+        assert im.getpixel(corner) == (255, 255, 255), f"checkerboard left at {corner}"
+    grey = sum(
+        1
+        for x in range(0, 800, 4)
+        for y in range(0, 800, 4)
+        if max(im.getpixel((x, y))) - min(im.getpixel((x, y))) <= 6
+        and 236 <= min(im.getpixel((x, y))) <= 251
+    )
+    assert grey < 900, f"{grey} checkerboard-grey pixels survive in the shipped picture"
