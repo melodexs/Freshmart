@@ -69,8 +69,9 @@ drawn artwork shows. Everything else falls back
 to the product photo on purpose: Coca-Cola Bottle has no photograph yet, Desperados has none at
 all, and the Coca-Cola Plastic and the three Malt photographs were withdrawn on 17 December
 because they carried a stock watermark, a creator mark, or three different malt brands on one
-product. Coca-Cola Plastic has no approved photograph: the picture used in `13918c2` was not approved and
-is withdrawn, so its slot is empty and the product photo shows. The brand question is settled:
+product. Coca-Cola Bottle carries the supplied glass-bottle photograph and Coca-Cola Plastic has no approved
+photograph: the picture used in `13918c2` was not approved and is withdrawn, so its slot is empty
+and the product photo shows. The brand question is settled:
 `p26` is **Amstel Malta**, keeps its id and its ₦500, and carries only the Amstel Malta can
 photograph; Malta Guinness and Maltina pictures are gone.
 

@@ -155,10 +155,11 @@ PRODUCTS: list[dict] = [
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
         # The CEO has not approved a Plastic photograph for Coca-Cola, so the slot stays empty
-        # and the product photo shows. Nothing is borrowed and nothing is invented.
+        # and the product photo shows. Nothing is borrowed and nothing is invented. The Bottle
+        # slot has the supplied glass bottle, and stays coming soon because no size is priced.
         "packImages": {
             "Plastic": "",
-            "Bottle": "",
+            "Bottle": "/static/products/p13-bottle.webp",
             "Can": "/static/products/p13-can.webp",
         },
         "options": [

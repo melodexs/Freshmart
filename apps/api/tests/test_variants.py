@@ -151,7 +151,7 @@ def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
     expected = {
         "p13": {
             "Plastic": "",
-            "Bottle": "",
+            "Bottle": "/static/products/p13-bottle.webp",
             "Can": "/static/products/p13-can.webp",
         },
         "p25": {
@@ -975,6 +975,7 @@ def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client)
 
     photos = [
         "p13-can.webp",
+        "p13-bottle.webp",
         "p25-plastic.webp",
         "p25-bottle.webp",
         "p25-can.webp",
@@ -994,15 +995,15 @@ def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client)
 
 
 def test_a_packaging_without_a_photograph_shows_the_product_photograph(client):
-    """Coca-Cola bottle has no supplied photo yet, so the page keeps the product photo."""
+    """Coca-Cola plastic has no approved photo yet, so the page keeps the product photo."""
     from app import db
 
     add_product()
     product = run(db.get_product("p13"))
-    assert product["packImages"]["Bottle"] == ""
+    assert product["packImages"]["Plastic"] == ""
     html = client.get("/product/p13").text
     slots = dict(re.findall(r'data-pack="([^"]+)"[^>]*data-pack-image="([^"]*)"', html))
-    assert slots["Bottle"] == ""
+    assert slots["Plastic"] == ""
     # the page carries the product photo as its base, which is what an empty slot falls back to
     assert 'data-base-photo="/static/products/p13.webp"' in html
 
@@ -1319,3 +1320,38 @@ def test_the_chivita_photograph_shows_the_whole_carton(client):
     assert max(bottom) < 0.25, (
         "the bottom edge is still full of carton colour, so the crop cuts the cartons"
     )
+
+
+# --- Coca-Cola: the glass bottle photograph, and the Plastic picture that never arrived -------
+def test_the_glass_bottle_photograph_is_in_the_bottle_slot_only(client):
+    from app import db, templating
+
+    coke = run(db.get_product("p13"))
+    assert coke["packImages"]["Bottle"] == "/static/products/p13-bottle.webp"
+    assert coke["packImages"]["Plastic"] == "", "Plastic still has no approved picture"
+    assert coke["packImages"]["Can"] == "/static/products/p13-can.webp"
+    path = templating.PHOTO_DIR / "p13-bottle.webp"
+    assert path.is_file() and path.stat().st_size < 120 * 1024
+
+
+def test_the_bottle_page_offers_the_glass_bottle_but_cannot_sell_it(client):
+    from app import db
+
+    html = client.get("/product/p13").text
+    assert 'data-pack="Bottle"' in html
+    assert 'data-pack-image="/static/products/p13-bottle.webp"' in html
+    signed_in(client)
+    # Bottle has no priced size, so every attempt is refused before anything is written
+    r = place(client, [{"productId": "p13", "optionIndex": 4, "qty": 1}])
+    assert r.status_code == 400 and "no longer available" in r.json()["error"]
+    assert run(db.get_product("p13"))["options"][0]["price"] == 450, "Plastic keeps its ₦450"
+
+
+def test_the_watermarked_plastic_picture_is_still_not_in_the_shop(client):
+    from app import db, templating
+
+    assert not (templating.PHOTO_DIR / "p13-plastic.webp").exists()
+    assert run(db.get_product("p13"))["packImages"]["Plastic"] == ""
+    # Plastic is still the packaging that sells, on the product photograph
+    page = client.get("/product/p13").text
+    assert 'data-base-photo="/static/products/p13.webp"' in page
