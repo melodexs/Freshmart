@@ -62,18 +62,23 @@ rewritten.
 | Sprite | Plastic, Bottle, Can | nothing: no price is confirmed | all three |
 | Black Bullet, Monster Energy Drink, Hollandia Yoghurt, 5 Alive, Chivita Exotic, Orijin Bitters | no packaging chips: packaging is unconfirmed | nothing | the whole drink |
 
-Photographs in use: Pepsi Plastic, Bottle and Can, Coca-Cola Can, Fanta Bottle and Can, Sprite
-Plastic, Bottle and Can, and one product photo each for Black Bullet, Monster Energy Drink,
-Hollandia Yoghurt, 5 Alive and Chivita Exotic. Orijin Bitters has no genuine photograph, so its
-drawn artwork shows. Everything else falls back
-to the product photo on purpose: Coca-Cola Bottle has no photograph yet, Desperados has none at
-all, and the Coca-Cola Plastic and the three Malt photographs were withdrawn on 17 December
-because they carried a stock watermark, a creator mark, or three different malt brands on one
-product. Coca-Cola now has all three packaging photographs: the plastic bottle, the glass bottle and the
-can, each in its own slot and nowhere else. Bottle stays coming soon because no Bottle size is
-priced. The brand question is settled:
-`p26` is **Amstel Malta**, keeps its id and its ₦500, and carries only the Amstel Malta can
-photograph; Malta Guinness and Maltina pictures are gone.
+Photographs in use, one per packaging, each in its own slot and nowhere else:
+
+- Coca-Cola: `p13-plastic.webp`, `p13-bottle.webp`, `p13-can.webp`.
+- Pepsi: `p25-plastic.webp`, `p25-bottle.webp`, `p25-can.webp`.
+- Amstel Malta: `p26-can.webp` only.
+- Fanta: `fanta-plastic.webp`, `fanta-bottle.webp`, `fanta-can.webp`.
+- Sprite: `sprite-plastic.webp`, `sprite-bottle.webp`, `sprite-can.webp`.
+- Black Bullet, Hollandia Yoghurt, 5 Alive, Chivita Exotic and Orijin Bitters: their own product
+  photograph. Monster Energy Drink has branded marketing artwork, labelled as promotional artwork
+  and never described as product photography.
+- Desperados has no photograph, and is not part of this branch's seed catalogue.
+
+Empty slots fall back to the product photograph on purpose: Amstel Malta Bottle and Plastic, which
+is why the selling Amstel Malta page shows the product photo. The Coca-Cola plastic picture was
+replaced on 17 December with the CEO's clean bottle after the watermarked one was withdrawn, and
+the three mixed-brand Malt pictures are gone for good: `p26` is **Amstel Malta**, keeps its id and
+its ₦500, and carries only the Amstel Malta can photograph.
 
 ### A drink listed before its price is confirmed
 
