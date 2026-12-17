@@ -127,11 +127,20 @@ export async function addFromOrder(wanted: ReorderLine[]): Promise<{ added: numb
   return { added, skipped };
 }
 
+/** How many the customer picked on the product page. Cards have no such control, so they add one. */
+function chosenQty(): number {
+  const input = document.querySelector<HTMLInputElement>("#pdpQtyInput");
+  if (!input) return 1;
+  const n = Math.floor(Number(input.value));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 99) : 1;
+}
+
 function addToCart(product: Product, optionIndex: number): void {
   const key = `${product.id}|${optionIndex}`;
+  const qty = chosenQty();
   const existing = cart.get(key);
-  if (existing) existing.qty += 1;
-  else cart.set(key, { qty: 1, note: "", product, optionIndex });
+  if (existing) existing.qty += qty;
+  else cart.set(key, { qty, note: "", product, optionIndex });
   notify();
   rehydrateGrid();
 }
@@ -232,6 +241,10 @@ function renderDrawer(): void {
   for (const l of ls) {
     const remove = h("button", { class: "remove", type: "button", text: "Remove" });
     remove.onclick = () => changeQty(l.key, -l.qty);
+    const dec = h("button", { type: "button", "aria-label": `Decrease ${l.product.name}`, text: "−" });
+    dec.onclick = () => changeQty(l.key, -1);
+    const inc = h("button", { type: "button", "aria-label": `Increase ${l.product.name}`, text: "+" });
+    inc.onclick = () => changeQty(l.key, 1);
     body.append(
       h(
         "div",
@@ -247,8 +260,9 @@ function renderDrawer(): void {
           "div",
           { class: "grow" },
           h("div", { class: "name", text: l.product.name }),
-          h("div", { class: "sub", text: `${lineName(l.option)} · ${l.qty} × ${money(l.unitPrice)}` }),
+          h("div", { class: "sub", text: `${lineName(l.option)} · ${money(l.unitPrice)} each` }),
           l.note && h("div", { class: "sub", style: "font-style:italic;", text: `"${l.note}"` }),
+          h("div", { class: "line-qty" }, h("div", { class: "stepper" }, dec, h("span", { text: String(l.qty) }), inc)),
         ),
         h(
           "div",

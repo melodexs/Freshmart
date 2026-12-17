@@ -306,3 +306,63 @@ def test_every_page_that_loads_the_shop_script_has_every_element_it_requires(cli
     for url, html in pages.items():
         missing = sorted(i for i in needed if f'id="{i}"' not in html)
         assert not missing, f"{url} is missing elements the script needs: {missing}"
+
+
+def test_the_homepage_has_no_duplicate_element_ids(client):
+    """A duplicate id breaks label-for, the script's lookups and the HTMX targets. It happened once
+    when the toolbar and the swapped-in grid each carried a result count."""
+    import collections
+
+    h = client.get("/").text
+    ids = re.findall(r'(?<![-\w])id="([^"]+)"', h)
+    dupes = sorted(i for i, n in collections.Counter(ids).items() if n > 1)
+    assert not dupes, f"duplicate element ids: {dupes}"
+
+
+def test_the_catalogue_carries_its_own_working_filters_on_phones(client):
+    """The header search is a desktop panel, so the catalogue must offer real search, sort and a
+    price range at phone and tablet widths, wired to the same grid."""
+    h = client.get("/").text
+    for element in ("mFilters", "mSearch", "mSort", "mMin", "mMax", "mFav"):
+        assert f'id="{element}"' in h, element
+    form = re.search(r'<form[^>]*id="mFilters"[^>]*>', h).group(0)
+    assert 'hx-get="/ui/products"' in form
+    assert 'hx-target="#catalog"' in form
+    assert 'hx-include="#mFilters"' in form
+    assert 'name="q"' in h and 'name="sort"' in h
+
+
+def test_the_product_page_offers_a_real_quantity_control(client):
+    h = client.get("/product/p1").text
+    for element in ("pdpQty", "pdpQtyInput", "pdpQtyMinus", "pdpQtyPlus"):
+        assert f'id="{element}"' in h, element
+    field = re.search(r'<input id="pdpQtyInput"[^>]*>', h).group(0)
+    assert 'min="1"' in field and 'max="99"' in field and 'value="1"' in field
+    assert 'aria-label="Quantity for' in field
+
+
+def test_the_product_page_states_only_real_delivery_and_payment_facts(client):
+    from app import config
+
+    h = client.get("/product/p1").text
+    assert f"Free delivery on goods up to ₦{config.FREE_DELIVERY_UP_TO:,}" in h
+    assert "Delivery from" not in h, "the old 'Delivery from' claim must stay gone"
+    # The product page's own assurance panel advertises the transfer only while a bank account
+    # is really configured. (The hidden checkout panel explains both methods; it is never shown
+    # for a method the store cannot accept.)
+    from app import db
+
+    panel = re.search(r'<div class="pdp-assure">.*?</div>\s*</div>', h, re.S).group(0)
+    assert "bank transfer" in panel.lower()
+    run(db.set_setting("bank_details", {}))
+    after = re.search(
+        r'<div class="pdp-assure">.*?</div>\s*</div>', client.get("/product/p1").text, re.S
+    ).group(0)
+    assert "bank transfer" not in after.lower()
+
+
+def test_the_committed_bundle_has_cart_quantity_controls(client):
+    js = client.get("/static/js/main.js").text
+    assert "line-qty" in js, "the cart drawer builds a quantity control per line"
+    assert "Increase" in js and "Decrease" in js
+    assert "pdpQtyInput" in js, "adding from the product page reads the chosen quantity"

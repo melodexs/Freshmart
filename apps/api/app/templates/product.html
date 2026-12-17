@@ -61,10 +61,23 @@
         {% else %}
           {% if p.stock is not none and p.stock <= 5 %}<div class="stock-note low">Only {{ p.stock }} left</div>
           {% elif p.stock is not none %}<div class="stock-note ok">In stock</div>{% endif %}
+          <div class="pdp-qty" id="pdpQty">
+            <span class="pdp-label" id="pdpQtyLabel">Quantity</span>
+            <div class="stepper" role="group" aria-labelledby="pdpQtyLabel">
+              <button type="button" id="pdpQtyMinus" aria-label="Decrease quantity">−</button>
+              <input id="pdpQtyInput" type="number" inputmode="numeric" min="1" max="99" step="1" value="1" aria-label="Quantity for {{ p.name }}">
+              <button type="button" id="pdpQtyPlus" aria-label="Increase quantity">+</button>
+            </div>
+          </div>
           <div class="qtyArea"></div>
         {% endif %}
         <script type="application/json" class="product-data">{{ {"id": p.id, "name": p.name, "emoji": p.emoji, "photo": (p|photo_for or ""), "packImages": (p.packImages or {}), "options": p.options}|tojson }}</script>
         <ul class="pdp-points"><li>Delivered across Otukpo</li><li>Pay on delivery available</li><li>Prices in Nigerian naira</li></ul>
+        <div class="pdp-assure">
+          <div><strong>Delivery</strong><span>Free delivery on goods up to {{ free_delivery_up_to|naira }}. Above that, your area&#39;s fee applies and checkout shows the exact figure.</span></div>
+          <div><strong>Payment</strong><span>Pay on Delivery{% if bank.ready %} or PalmPay bank transfer{% endif %}. Nothing is charged before you confirm.</span></div>
+          <div><strong>Need a hand?</strong><span>Ask about size, stock or delivery before you order{% if whatsapp %} on WhatsApp{% endif %}.</span></div>
+        </div>
         {% if whatsapp %}<a class="btn-ghost pdp-ask" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer">Ask about this product on WhatsApp</a>{% endif %}
       </div>
     </div>

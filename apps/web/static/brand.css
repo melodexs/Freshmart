@@ -445,8 +445,8 @@ body.ogs-menu-open{overflow:hidden}
 .stepper button{width:34px; height:34px; border:0; background:transparent; font:inherit; font-size:15px; color:var(--ogs-green); cursor:pointer}
 .stepper span{min-width:26px; text-align:center; font-size:13px; font-weight:700}
 .totals-row{display:flex; justify-content:space-between; gap:12px; font-size:13px; color:#40524A; padding:7px 0}
-.totals-row.total{border-top:1px solid var(--ogs-line); margin-top:8px; padding-top:14px; font-size:15px; font-weight:700; color:var(--ogs-forest)}
-.totals-row.total strong{font-family:Fraunces,Georgia,serif; font-size:22px}
+.totals-row.total, .totals-row.grand{border-top:1px solid var(--ogs-line); margin-top:8px; padding-top:14px; font-size:15px; font-weight:700; color:var(--ogs-forest)}
+.totals-row.total strong, .totals-row.grand strong{font-family:Fraunces,Georgia,serif; font-size:22px}
 .drawer-foot .btn-primary{width:100%; margin-top:12px}
 .code-row{display:flex; gap:8px; margin-top:12px}
 .code-row input{flex:1; border:1px solid var(--ogs-line-strong); border-radius:10px; padding:10px 12px; font:inherit; font-size:12.5px}
@@ -480,3 +480,49 @@ body.ogs-menu-open{overflow:hidden}
   .ogs-head-main{padding:10px 16px; gap:10px;}
   body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px));}
 }
+
+/* product page: trust points and the delivery/payment panel */
+.pdp .pdp-points{list-style:none; margin:16px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:8px}
+.pdp .pdp-points li{font-size:11.5px; font-weight:600; color:var(--ogs-green); background:var(--ogs-cream);
+  border:1px solid var(--ogs-line); border-radius:999px; padding:6px 11px}
+.pdp-assure{display:grid; gap:10px; margin:16px 0 0; grid-template-columns:1fr}
+.pdp-assure > div{border:1px solid var(--ogs-line); border-radius:12px; padding:12px 14px; background:var(--ogs-white)}
+.pdp-assure strong{display:block; font-size:12px; color:var(--ogs-forest); margin-bottom:2px}
+.pdp-assure span{font-size:11.5px; line-height:1.55; color:var(--ogs-muted)}
+@media (min-width:700px){ .pdp-assure{grid-template-columns:repeat(3,1fr)} }
+.pdp-related .rel-card{text-decoration:none}
+.pdp-related .rel-card h3{font-size:13.5px; margin:10px 0 2px; color:var(--ogs-forest); line-height:1.35}
+.pdp .reviews{background:var(--ogs-white); border:1px solid var(--ogs-line); border-radius:var(--ogs-r-xl); padding:26px; margin:34px 0}
+.pdp .reviews h2{font-size:22px; margin-bottom:12px}
+.pdp .rev-form{background:var(--ogs-cream); border:1px solid var(--ogs-line); border-radius:var(--ogs-r); padding:18px; margin-top:18px}
+.pdp .rev-form textarea{width:100%; border:1px solid var(--ogs-line-strong); border-radius:10px; padding:10px 12px; font:inherit; font-size:13px}
+
+/* catalogue filters for phones and tablets: the header search is a desktop panel, so the
+   catalogue carries its own real search, sort and price range at these widths */
+.ogs-mobile-filters{display:none}
+@media (max-width:1100px){
+  .ogs-mobile-filters{display:grid; gap:10px; margin:0 0 16px}
+  .ogs-mobile-search{position:relative; display:flex; align-items:center}
+  .ogs-mobile-search svg{position:absolute; left:14px; width:18px; height:18px; stroke:var(--ogs-muted); fill:none; stroke-width:1.9}
+  .ogs-mobile-search input{width:100%; border:1px solid var(--ogs-line-strong); border-radius:999px; padding:13px 16px 13px 42px;
+    font:inherit; font-size:14px; background:var(--ogs-white); color:var(--ogs-ink)}
+  .ogs-mobile-filters-row{display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none}
+  .ogs-mobile-filters-row::-webkit-scrollbar{display:none}
+  .ogs-mobile-filters-row select, .ogs-mobile-filters-row input{flex:0 0 auto; border:1px solid var(--ogs-line-strong);
+    border-radius:999px; padding:10px 12px; font:inherit; font-size:12.5px; background:var(--ogs-white); color:#40524A; min-height:40px}
+  .ogs-mobile-filters-row select{max-width:150px}
+  .ogs-mobile-filters-row input{width:88px}
+  .ogs-mobile-filters-row .chip{min-height:40px; white-space:nowrap}
+}
+
+/* product quantity control and the cart's own steppers */
+.pdp-qty{margin:14px 0 10px; display:flex; align-items:center; gap:12px}
+.pdp-qty .pdp-label{margin:0}
+.pdp-qty .stepper{border-color:var(--ogs-line-strong)}
+.pdp-qty input{width:52px; border:0; text-align:center; font:inherit; font-size:14px; font-weight:700; color:var(--ogs-forest);
+  background:transparent; -moz-appearance:textfield}
+.pdp-qty input::-webkit-outer-spin-button, .pdp-qty input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.line-qty{margin-top:8px}
+.line-qty .stepper{border-radius:999px}
+.line-qty .stepper button{width:30px; height:30px; font-size:14px}
+.line-qty .stepper span{min-width:22px; font-size:12.5px}

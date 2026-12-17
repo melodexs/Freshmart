@@ -194,8 +194,30 @@
   <div class="ogs-catalog">
     {% include "partials/departments.html" %}
     <div class="ogs-catalog-main">
+      <form class="ogs-mobile-filters" id="mFilters" role="search" action="/" method="get"
+            hx-get="/ui/products" hx-target="#catalog" hx-include="#mFilters"
+            hx-vals='{"cat": {{ active|tojson|forceescape }}, "sub": {{ active_sub|default("")|tojson|forceescape }}}'
+            hx-trigger="input changed delay:300ms from:#mSearch, search from:#mSearch, change from:#mSort, change from:#mMin, keyup changed delay:500ms from:#mMax">
+        <div class="ogs-mobile-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="mSearch" name="q" type="search" placeholder="Search the whole shop…" aria-label="Search products" value="{{ q|default('') }}" autocomplete="off">
+        </div>
+        <div class="ogs-mobile-filters-row">
+          <select id="mSort" name="sort" aria-label="Sort products">
+            <option value="default">Featured</option>
+            <option value="popular">Most popular</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="name">Name: A to Z</option>
+          </select>
+          <input id="mMin" name="min" type="number" inputmode="numeric" min="0" placeholder="Min ₦" aria-label="Minimum price">
+          <input id="mMax" name="max" type="number" inputmode="numeric" min="0" placeholder="Max ₦" aria-label="Maximum price">
+          <button type="button" class="chip" id="mFav" aria-pressed="false"
+                  hx-get="/ui/products" hx-vals='{"favs":"1"}' hx-target="#catalog" hx-include="#mFilters">♡ Favourites</button>
+        </div>
+      </form>
       <div class="ogs-toolbar">
-        <div class="count"><span id="resultCount">{{ product_total }} items</span> · <span class="muted">prices in Nigerian Naira</span></div>
+        <div class="count"><span>{{ product_total }} items</span> · <span class="muted">prices in Nigerian Naira</span></div>
         <div><a class="ogs-more" href="#top">Back to top ↑</a></div>
       </div>
       <main id="catalog" hx-get="/ui/products" hx-trigger="load"

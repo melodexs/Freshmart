@@ -109,5 +109,25 @@ export function initNav(): void {
     document.getElementById("cartBtn")?.click();
   });
 
+  // Product page quantity control. The cart reads #pdpQtyInput when adding, so the two agree.
+  const qtyInput = document.getElementById("pdpQtyInput") as HTMLInputElement | null;
+  if (qtyInput) {
+    const set = (n: number): void => {
+      const next = Math.max(1, Math.min(99, n));
+      qtyInput.value = String(next);
+      qtyInput.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const current = (): number => {
+      const n = Math.floor(Number(qtyInput.value));
+      return Number.isFinite(n) && n > 0 ? n : 1;
+    };
+    document.getElementById("pdpQtyMinus")?.addEventListener("click", () => set(current() - 1));
+    document.getElementById("pdpQtyPlus")?.addEventListener("click", () => set(current() + 1));
+    qtyInput.addEventListener("change", () => {
+      const n = Math.floor(Number(qtyInput.value));
+      qtyInput.value = String(Number.isFinite(n) && n > 0 ? Math.min(n, 99) : 1);
+    });
+  }
+
   mirrorCounts();
 }
