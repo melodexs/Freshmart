@@ -34,8 +34,11 @@ def edge_colour(path):
     return tuple(round(statistics.median(c[i] for c in px)) for i in range(3))
 
 
-def test_every_product_has_a_frame_colour():
-    missing = [p["id"] for p in PRODUCTS if not templating.frame_colour(p["id"])]
+def test_every_product_with_a_photo_has_a_frame_colour():
+    """The frame behind a photo must match it, so every product that has a photo needs one."""
+    from app import templating as t
+
+    missing = [p["id"] for p in PRODUCTS if t._photo_url(p["id"]) and not t.frame_colour(p["id"])]
     assert missing == []
 
 
@@ -48,7 +51,10 @@ def test_saved_frame_colours_still_match_the_photos():
     """If a photo is replaced, its saved colour must be refreshed too (this test says which one)."""
     stale = []
     for p in PRODUCTS:
-        got = edge_colour(next(templating.PHOTO_DIR.glob(f"{p['id']}.*")))
+        photo = next(templating.PHOTO_DIR.glob(f"{p['id']}.*"), None)
+        if photo is None:
+            continue  # listed before its price is confirmed, so no photo yet
+        got = edge_colour(photo)
         want = tuple(int(templating.frame_colour(p["id"])[i : i + 2], 16) for i in (1, 3, 5))
         if max(abs(a - b) for a, b in zip(got, want, strict=True)) > 6:
             stale.append(p["id"])

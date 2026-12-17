@@ -33,10 +33,20 @@ def test_grid_uses_artwork_not_emoji(client):
     assert 'class="thumb">🍚' not in html
 
 
-def test_every_product_has_a_real_photo_file():
-    from app import templating
+def test_every_product_on_sale_has_a_real_photo_file():
+    """Every product that can be bought has a photograph.
 
-    missing = [p["id"] for p in PRODUCTS if templating._photo_url(p["id"]) is None]
+    A drink listed before its price, size or packaging is confirmed may have none: the shop has
+    no genuine picture of it yet, and inventing one is not allowed, so the drawn artwork stands
+    in. The moment such a product gets a price it must also get a photograph.
+    """
+    from app import catalogue, templating
+
+    missing = [
+        p["id"]
+        for p in PRODUCTS
+        if catalogue.is_priced(p) and templating._photo_url(p["id"]) is None
+    ]
     assert missing == [], f"no photo file for: {missing}"
 
 

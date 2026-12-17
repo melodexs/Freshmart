@@ -16,6 +16,13 @@
 - The product editor gained a Packaging photos block with one upload, replace and remove control
   per packaging, so editing one packaging's photo never touches another's. A packaging a size
   names always keeps its slot.
+- Eight more drinks are in the product data source, all marked coming soon because no price is
+  confirmed for any of them: Fanta and Sprite (Plastic, Bottle and Can each) plus Black Bullet,
+  Monster Energy Drink, Hollandia Yoghurt, 5 Alive, Chivita Exotic and Orijin Bitters, which offer
+  no packaging at all because nobody has confirmed theirs.
+- A size can now be saved with no price. The drink is then listed, marked coming soon, shown with
+  no add-to-cart control, and refused by the order API, so a drink can be listed before its price
+  is agreed without inventing one.
 - Coca-Cola, Pepsi and Malt now list Plastic, Bottle and Can, and Desperados lists Bottle and Can
   only. The eight packaging photographs supplied on 16 December are in
   `apps/web/static/products/` and fill their slots; Coca-Cola bottle and both Desperados

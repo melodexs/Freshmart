@@ -50,7 +50,7 @@ get an empty object and keep rendering exactly as they do now. Nothing is backfi
 rewritten.
 
 
-### The approved matrix, as of 16 December 2026
+### The approved matrix, as of 17 December 2026
 
 | Drink | Chips | Buyable now | Coming soon |
 |---|---|---|---|
@@ -58,11 +58,25 @@ rewritten.
 | Pepsi | Plastic, Bottle, Can | Plastic | Bottle, Can |
 | Malt | Plastic, Bottle, Can | Bottle | Plastic, Can |
 | Desperados | Bottle, Can | Bottle, Can | none |
+| Fanta | Plastic, Bottle, Can | nothing: no price is confirmed | all three |
+| Sprite | Plastic, Bottle, Can | nothing: no price is confirmed | all three |
+| Black Bullet, Monster Energy Drink, Hollandia Yoghurt, 5 Alive, Chivita Exotic, Orijin Bitters | no packaging chips: packaging is unconfirmed | nothing | the whole drink |
 
-Coca-Cola Bottle has no supplied photograph yet, so its slot is empty and the product photo
-shows. Desperados has no packaging photographs at all and keeps its product photo for both
-packagings. Every other listed packaging has its own photograph in
-`apps/web/static/products/`.
+Photographs in use: Pepsi Plastic, Bottle and Can, Coca-Cola Can, Fanta Bottle and Can, Sprite
+Plastic, Bottle and Can, and one product photo each for Black Bullet, Monster Energy Drink,
+Hollandia Yoghurt, 5 Alive and Chivita Exotic. Orijin Bitters has no genuine photograph, so its
+drawn artwork shows. Everything else falls back
+to the product photo on purpose: Coca-Cola Bottle has no photograph yet, Desperados has none at
+all, and the Coca-Cola Plastic and the three Malt photographs were withdrawn on 17 December
+because they carried a stock watermark, a creator mark, or three different malt brands (Malta
+Guinness, Maltina, Amstel Malta) on one product. The slots stay, empty and ready.
+
+### A drink listed before its price is confirmed
+
+A size can be saved with no price at all. The drink then appears in the shop marked **Coming
+soon**, its page says "Price to be confirmed", it has no add-to-cart control, and the order API
+refuses every one of its sizes. That is how Fanta and Sprite will be listed if the CEO wants them
+visible before their prices are agreed; nothing is priced on their behalf.
 
 ## What the customer sees
 

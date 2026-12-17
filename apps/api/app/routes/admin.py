@@ -130,20 +130,31 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
         return None, "Please choose a category."
     raw_opts = b.get("options")
     if not isinstance(raw_opts, list) or not 1 <= len(raw_opts) <= MAX_OPTIONS:
-        return None, f"Add between 1 and {MAX_OPTIONS} sizes with prices."
+        return None, f"Add between 1 and {MAX_OPTIONS} sizes."
     options, compare = [], []
     for o in raw_opts:
         if not isinstance(o, dict):
-            return None, "Each size needs a label and a price."
+            return None, "Each size needs a label."
         label = clean_text(o.get("label"), 40)
-        price = clean_int(o.get("price"), 1, MAX_PRICE)
-        if not label or price is None:
-            return None, "Each size needs a label and a whole-number price in naira."
+        if not label:
+            return None, "Each size needs a label."
+        # A size can be listed before its price is confirmed. It then carries no price at all,
+        # so it cannot be bought: the shop shows it as coming and the order API refuses it.
+        raw_price = o.get("price")
+        if raw_price in (None, ""):
+            price = None
+        else:
+            price = clean_int(raw_price, 1, MAX_PRICE)
+            if price is None:
+                return None, f"The price for {label} must be a whole number in naira, or blank."
         was = o.get("was")
         was_n = None if was in (None, "", 0) else clean_int(was, 1, MAX_PRICE)
-        if was not in (None, "", 0) and (was_n is None or was_n <= price):
-            return None, f"The old price for {label} must be higher than its current price."
-        option = {"label": label, "price": price}
+        if was not in (None, "", 0):
+            if price is None:
+                return None, f"{label} has no price yet, so it cannot have an old price."
+            if was_n is None or was_n <= price:
+                return None, f"The old price for {label} must be higher than its current price."
+        option = {"label": label} if price is None else {"label": label, "price": price}
         pack = clean_text(o.get("pack"), 20)
         if pack and pack not in PACKS:
             return None, f"Packaging for {label} must be Bottle, Plastic or Can, or left empty."

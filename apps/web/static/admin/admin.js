@@ -559,7 +559,7 @@ function editor(p, done) {
 
   const form = h("form", { class: "form", onsubmit: async (e) => {
     e.preventDefault(); msg.textContent = "";
-    const body = { ...f, packImages: { ...packImages }, options: opts.map((o) => ({ label: o.label, price: o.price === "" ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was), pack: o.pack || "", image: o.image || "" })), stock: f.stock === "" ? null : Number(f.stock) };
+    const body = { ...f, packImages: { ...packImages }, options: opts.map((o) => ({ label: o.label, price: o.price === "" || o.price == null ? "" : Number(o.price), was: o.was === "" ? "" : Number(o.was), pack: o.pack || "", image: o.image || "" })), stock: f.stock === "" ? null : Number(f.stock) };
     try { await api(isNew ? "/products" : `/products/${encodeURIComponent(p.id)}`, { method: isNew ? "POST" : "PUT", body }); toast(isNew ? "Product added" : "Product saved"); close(); done(); } catch (err) { msg.textContent = err.message; }
   } },
     isNew ? field("Product code (letters, numbers, - and _)", bind("id", { required: true, maxlength: "40" })) : null,
@@ -569,7 +569,7 @@ function editor(p, done) {
     field("Description", h("textarea", { maxlength: "600", oninput: (e) => (f.description = e.target.value), text: f.description })),
     h("div", {}, h("label", { text: "Product photo" }), photoBox),
     h("div", {}, h("label", { text: "Packaging photos (one per packaging; a packaging with no photo shows the product photo)" }), packBox, addRow),
-    h("div", {}, h("label", { text: "Sizes and prices (old price is optional and shows a discount)" }), optBox, h("button", { type: "button", class: "btn sm", onclick: () => { if (opts.length < 12) { opts.push({ label: "", price: "", was: "", pack: "", image: "" }); drawOpts(); } }, text: "+ Add size" })),
+    h("div", {}, h("label", { text: "Sizes and prices (old price is optional; leave a price blank if it is not confirmed yet, and that size shows as coming soon)" }), optBox, h("button", { type: "button", class: "btn sm", onclick: () => { if (opts.length < 12) { opts.push({ label: "", price: "", was: "", pack: "", image: "" }); drawOpts(); } }, text: "+ Add size" })),
     field("Stock (leave empty to not track)", bind("stock", { type: "number", min: "0" })),
     h("div", { class: "checks" },
       h("label", {}, h("input", { type: "checkbox", checked: f.active, onchange: (e) => (f.active = e.target.checked) }), "Show in store"),

@@ -38,25 +38,34 @@
             </div>
             {% set waiting = pack_rows|rejectattr('onSale')|map(attribute='name')|list %}
             {% if waiting %}
-            <p class="pack-note" id="packNote">{{ waiting|join(' and ') }} {{ 'are' if waiting|length > 1 else 'is' }} coming to {{ p.name }} once the price and size are confirmed.</p>
+            {% set named = waiting[0] if waiting|length == 1 else waiting[:-1]|join(', ') ~ ' and ' ~ waiting[-1] %}
+            <p class="pack-note" id="packNote">{{ named }} {{ 'are' if waiting|length > 1 else 'is' }} coming to {{ p.name }} once the price and size are confirmed.</p>
             {% endif %}
           </div>
         {% endif %}
         {% if p.options|length > 1 %}
           <label class="pdp-label" for="sizeSel">{% if packs %}Pack size{% else %}Size{% endif %}</label>
           <select id="sizeSel" class="opt-select" aria-label="Choose size for {{ p.name }}"{% if packs %} data-pack-select{% endif %}>
-            {% for o in p.options %}<option value="{{ loop.index0 }}" data-price="{{ o.price }}" data-pack="{{ o.pack or '' }}" data-image="{{ o.image or '' }}">{{ o.label }}</option>{% endfor %}
+            {% for o in p.options %}<option value="{{ loop.index0 }}" data-price="{{ o.price if o.price is defined else '' }}" data-pack="{{ o.pack or '' }}" data-image="{{ o.image or '' }}">{{ o.label }}</option>{% endfor %}
           </select>
           <div class="unit" id="pdpUnit" hidden>{{ p.options[0].label }}</div>
         {% else %}
           <div class="unit" id="pdpUnit">{{ p.options[0].label }}</div>
         {% endif %}
         <div class="row pdp-price-row">
-          <div class="price">{{ p.options[0].price|naira }}</div>
-          {% set pct = discount(p, 0) %}
+          {% set head = p|head_price %}
+          {% if head %}
+          <div class="price">{{ head.price|naira }}</div>
+          {% set pct = discount(p, head.index) %}
           {% if pct %}<s class="was" aria-label="Previous price">{{ p.comparePrices[0]|naira }}</s><span class="off-badge">{{ pct }}% off</span>{% endif %}
+          {% else %}
+          <div class="price soon-price">Price to be confirmed</div>
+          <span class="soon-tag">coming soon</span>
+          {% endif %}
         </div>
-        {% if not in_stock %}
+        {% if not priced %}
+          <div class="stock-note">Not on sale yet. The price and sizes are not confirmed, so this drink cannot be ordered.</div>
+        {% elif not in_stock %}
           <div class="stock-note sold-out">Out of stock</div>
         {% else %}
           {% if p.stock is not none and p.stock <= 5 %}<div class="stock-note low">Only {{ p.stock }} left</div>
@@ -107,7 +116,7 @@
     <div class="grid" id="relatedGrid">
       {% for r in related %}
       <a class="card rel-card" href="/product/{{ r.id }}"><div class="thumb"{% if r.id|frame_colour %} style="--frame:{{ r.id|frame_colour }}"{% endif %}>{{ r|product_art }}</div>
-        <h3>{{ r.name }}</h3><div class="price">{{ r.options[0].price|naira }}</div></a>
+        <h3>{{ r.name }}</h3>{% if r|priced %}<div class="price">{{ (r|head_price).price|naira }}</div>{% else %}<div class="price soon-price">Coming soon</div>{% endif %}</a>
       {% endfor %}
     </div>
   </section>

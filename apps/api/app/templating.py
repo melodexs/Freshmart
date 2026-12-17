@@ -121,6 +121,19 @@ def product_art(product: dict) -> Markup:
 
 templates.env.filters["product_art"] = product_art
 templates.env.filters["photo_for"] = photo_for
+
+
+def _first_priced(product: dict) -> dict:
+    """The first size that has a real price: its position and its price, or nothing."""
+    for i, option in enumerate(product.get("options") or []):
+        price = option.get("price")
+        if isinstance(price, (int, float)) and not isinstance(price, bool) and price > 0:
+            return {"index": i, "price": price, "label": option.get("label", "")}
+    return {}
+
+
+templates.env.filters["priced"] = lambda product: bool(_first_priced(product))
+templates.env.filters["head_price"] = _first_priced
 templates.env.filters["frame_colour"] = frame_colour
 
 

@@ -150,7 +150,7 @@ def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
     add_product(packImages={"Bottle": "", "Can": ""})
     expected = {
         "p13": {
-            "Plastic": "/static/products/p13-plastic.webp",
+            "Plastic": "",
             "Bottle": "",
             "Can": "/static/products/p13-can.webp",
         },
@@ -160,9 +160,9 @@ def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
             "Can": "/static/products/p25-can.webp",
         },
         "p26": {
-            "Plastic": "/static/products/p26-plastic.webp",
-            "Bottle": "/static/products/p26-bottle.webp",
-            "Can": "/static/products/p26-can.webp",
+            "Plastic": "",
+            "Bottle": "",
+            "Can": "",
         },
         "desperado": {"Bottle": "", "Can": ""},
     }
@@ -279,8 +279,8 @@ def test_admin_can_save_packaging_and_a_variant_photo(client, monkeypatch):
     monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
     monkeypatch.setattr(config, "IS_PRODUCTION", True)
     body = {
-        "id": "fanta",
-        "name": "Fanta",
+        "id": "testdrink",
+        "name": "Test Drink",
         "cat": "Drinks & Dairy",
         "options": [
             {"label": "1 plastic", "price": 500, "pack": "Plastic"},
@@ -291,7 +291,7 @@ def test_admin_can_save_packaging_and_a_variant_photo(client, monkeypatch):
     assert r.status_code == 200, r.text
     from app import db
 
-    saved = run(db.get_product("fanta"))
+    saved = run(db.get_product("testdrink"))
     assert [o.get("pack") for o in saved["options"]] == ["Plastic", "Can"]
     assert saved["options"][1]["image"] == "/media/im0123456789abcdef"
 
@@ -970,18 +970,19 @@ def test_a_drink_with_no_slots_still_offers_the_packaging_its_sizes_name(client)
 
 
 def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client):
-    """The eight supplied photographs are files in the shop, small enough for a phone."""
+    """The packaging photographs still in use are files in the shop, small enough for a phone."""
     from app import templating
 
     photos = [
-        "p13-plastic.webp",
         "p13-can.webp",
         "p25-plastic.webp",
         "p25-bottle.webp",
         "p25-can.webp",
-        "p26-plastic.webp",
-        "p26-bottle.webp",
-        "p26-can.webp",
+        "fanta-bottle.webp",
+        "fanta-can.webp",
+        "sprite-plastic.webp",
+        "sprite-bottle.webp",
+        "sprite-can.webp",
     ]
     for name in photos:
         path = templating.PHOTO_DIR / name
@@ -1009,3 +1010,228 @@ def test_the_two_packagings_desperados_sells_switch_their_own_photograph(client)
     html = client.get("/product/desperado").text
     assert 'data-base-photo="/media/im7c1970b8cfa986a5"' in html
     assert chip_states(html) == [("Bottle", True, False), ("Can", True, False)]
+
+
+# --- Fanta and Sprite: packaging confirmed, prices not supplied -----------------------------
+# Both are in the starter catalogue with no price on any size, which is exactly how a drink the
+# CEO has not priced yet is listed. No naira figure is invented for either of them.
+def test_fanta_offers_bottle_plastic_and_can(client):
+    html = client.get("/product/fanta").text
+    assert chip_states(html) == [
+        ("Plastic", False, True),
+        ("Bottle", False, True),
+        ("Can", False, True),
+    ]
+    assert "Price to be confirmed" in html
+
+
+def test_sprite_offers_bottle_plastic_and_can(client):
+    html = client.get("/product/sprite").text
+    assert chip_states(html) == [
+        ("Plastic", False, True),
+        ("Bottle", False, True),
+        ("Can", False, True),
+    ]
+    assert "Price to be confirmed" in html
+
+
+def test_fanta_and_sprite_keep_a_slot_and_a_photo_for_every_packaging(client):
+    from app import db
+
+    fanta = run(db.get_product("fanta"))
+    assert fanta["packImages"] == {
+        "Plastic": "",
+        "Bottle": "/static/products/fanta-bottle.webp",
+        "Can": "/static/products/fanta-can.webp",
+    }, "Fanta plastic waits for a photograph without a credit mark"
+    sprite = run(db.get_product("sprite"))
+    assert sprite["packImages"] == {
+        "Plastic": "/static/products/sprite-plastic.webp",
+        "Bottle": "/static/products/sprite-bottle.webp",
+        "Can": "/static/products/sprite-can.webp",
+    }
+
+
+def test_a_drink_with_no_price_at_all_cannot_be_bought_or_added_to_a_cart(client):
+    """A listed drink whose prices are all unconfirmed: visible, no price, nothing to order."""
+    from app import db
+
+    assert run(db.get_product("fanta"))["options"] == [
+        {"label": "Plastic", "pack": "Plastic"},
+        {"label": "Bottle", "pack": "Bottle"},
+        {"label": "Can", "pack": "Can"},
+    ], "the catalogue lists Fanta with no price on any packaging"
+
+    html = client.get("/product/fanta").text
+    assert "Price to be confirmed" in html
+    assert "Not on sale yet" in html
+    assert chip_states(html) == [
+        ("Plastic", False, True),
+        ("Bottle", False, True),
+        ("Can", False, True),
+    ]
+    assert 'class="qtyArea"' not in html, "no add-to-cart control at all"
+
+    signed_in(client)
+    for index in (0, 1, 2):
+        r = place(client, [{"productId": "fanta", "optionIndex": index, "qty": 1}])
+        assert r.status_code == 400, index
+        assert "no longer available" in r.json()["error"]
+
+
+def test_a_drink_with_no_price_shows_coming_soon_on_its_card(client):
+    grid = client.get("/ui/products").text
+    start = grid.index('data-product-id="fanta"')
+    end = grid.find('data-product-id="', start + 10)
+    card = grid[start : end if end > 0 else len(grid)]
+    assert "Coming soon" in card, card[:400]
+    assert "qtyArea" not in card, "a drink with no price gets no add control"
+
+
+def test_no_packaging_slot_points_at_a_photo_that_is_not_there(client):
+    """Every slot is either empty or a file the shop really serves, never a dead link."""
+    from app import db, templating
+
+    products = run(db.list_products(include_inactive=True))
+    for product in products:
+        for pack, photo in (product.get("packImages") or {}).items():
+            if not photo:
+                continue
+            assert photo.startswith("/static/products/") or photo.startswith("/media/"), (
+                product["id"],
+                pack,
+                photo,
+            )
+            if photo.startswith("/static/products/"):
+                name = photo.rsplit("/", 1)[-1]
+                assert (templating.PHOTO_DIR / name).is_file(), f"{product['id']} {pack} -> {name}"
+
+
+def test_the_watermarked_and_mixed_brand_photos_are_not_used(client):
+    """The CEO asked for these to go: a stock watermark, a creator mark, three malt brands."""
+    from app import db, templating
+
+    for name in ("p13-plastic.webp", "p26-bottle.webp", "p26-plastic.webp", "p26-can.webp"):
+        assert not (templating.PHOTO_DIR / name).exists(), f"{name} should not be in the shop"
+
+    coke = run(db.get_product("p13"))["packImages"]
+    assert coke["Plastic"] == "", "Coca-Cola plastic falls back to the product photo"
+    malt = run(db.get_product("p26"))["packImages"]
+    assert malt == {"Plastic": "", "Bottle": "", "Can": ""}, "no malt brand is claimed"
+
+    # and the pages still show a photo, the product's own
+    assert 'data-base-photo="/static/products/p13.webp"' in client.get("/product/p13").text
+    assert 'data-base-photo="/static/products/p26.webp"' in client.get("/product/p26").text
+
+
+# --- The eight drinks the CEO named, in the real catalogue ------------------------------------
+THE_EIGHT = {
+    "fanta": "Fanta",
+    "sprite": "Sprite",
+    "black-bullet": "Black Bullet",
+    "monster-energy": "Monster Energy Drink",
+    "hollandia-yoghurt": "Hollandia Yoghurt",
+    "5-alive": "5 Alive",
+    "chivita-exotic": "Chivita Exotic",
+    "orijin-bitters": "Orijin Bitters",
+}
+
+
+def test_all_eight_drinks_are_in_the_product_data_source(client):
+    from app.products import PRODUCTS
+
+    by_id = {p["id"]: p for p in PRODUCTS}
+    for pid, name in THE_EIGHT.items():
+        assert pid in by_id, f"{name} is missing from the product data source"
+        assert by_id[pid]["name"] == name
+        assert by_id[pid]["cat"] == "Drinks & Dairy", f"{name} is in the wrong category"
+
+
+def test_all_eight_drinks_come_back_from_the_product_api(client):
+    body = client.get("/api/products").json()
+    ids = {p["id"] for p in body["products"]}
+    assert set(THE_EIGHT) <= ids, sorted(set(THE_EIGHT) - ids)
+    for product in body["products"]:
+        if product["id"] in THE_EIGHT:
+            assert product["cat"] == "Drinks & Dairy"
+            assert product["photo"].startswith("/static/products/") or product["photo"] == ""
+
+
+def test_all_eight_drinks_appear_in_the_storefront_catalogue(client):
+    grid = client.get("/ui/products").text
+    for pid, name in THE_EIGHT.items():
+        assert f'data-product-id="{pid}"' in grid, f"{name} is not in the shop grid"
+        assert name in grid
+
+
+def test_all_eight_drinks_have_a_product_page(client):
+    for pid, name in THE_EIGHT.items():
+        page = client.get(f"/product/{pid}")
+        assert page.status_code == 200, pid
+        assert name in page.text
+
+
+def test_all_eight_drinks_can_be_opened_in_the_admin_editor(client, monkeypatch):
+    from app import config, db
+
+    monkeypatch.setattr(config, "STORE_STAFF_KEY", "staff-key")
+    monkeypatch.setattr(config, "IS_PRODUCTION", True)
+    listed = client.get("/api/store/admin/products", headers={"x-staff-key": "staff-key"})
+    assert listed.status_code == 200
+    rows = {p["id"]: p for p in listed.json()["products"]}
+    for pid, name in THE_EIGHT.items():
+        assert pid in rows, f"{name} is not in the admin product list"
+        assert rows[pid]["name"] == name
+        # the editor saves through this endpoint, so the row must round-trip
+        saved = client.put(
+            f"/api/store/admin/products/{pid}", json=rows[pid], headers={"x-staff-key": "staff-key"}
+        )
+        assert saved.status_code == 200, (pid, saved.text)
+        assert run(db.get_product(pid))["id"] == pid
+
+
+def test_the_six_unconfirmed_drinks_offer_no_packaging_at_all(client):
+    """No packaging is invented for a drink whose packaging nobody has confirmed."""
+    from app import db
+
+    for pid in (
+        "black-bullet",
+        "monster-energy",
+        "hollandia-yoghurt",
+        "5-alive",
+        "chivita-exotic",
+        "orijin-bitters",
+    ):
+        product = run(db.get_product(pid))
+        assert product["packImages"] in ({}, None) or product["packImages"] == {}, pid
+        assert all("pack" not in o for o in product["options"]), pid
+        assert packs_shown(client.get(f"/product/{pid}").text) == [], pid
+
+
+def test_the_six_unconfirmed_drinks_cannot_be_bought_even_directly(client):
+    """Listed, unpriced, and refused by the order API before stock or money move."""
+    from app import db
+
+    signed_in(client)
+    for pid in (
+        "black-bullet",
+        "monster-energy",
+        "hollandia-yoghurt",
+        "5-alive",
+        "chivita-exotic",
+        "orijin-bitters",
+    ):
+        assert run(db.get_product(pid))["options"][0].get("price") is None, pid
+        r = place(client, [{"productId": pid, "optionIndex": 0, "qty": 1}])
+        assert r.status_code == 400, (pid, r.text)
+        assert "no longer available" in r.json()["error"]
+
+
+def test_a_drink_without_a_photograph_falls_back_to_its_artwork(client):
+    """Orijin Bitters has no genuine photograph, so nothing is invented and the drawing shows."""
+    from app import db, templating
+
+    product = run(db.get_product("orijin-bitters"))
+    assert templating.photo_for(product) is None
+    page = client.get("/product/orijin-bitters").text
+    assert 'class="art"' in page or 'class="art photo"' in page

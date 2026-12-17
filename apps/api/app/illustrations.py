@@ -38,6 +38,14 @@ ART: dict[str, tuple[str, str, str, str]] = {
     "p25": ("can", "#1f4fa8", "#d62828", "COLA"),
     "p26": ("bottle", "#5a3a1a", "#c28a1d", "MALT"),
     "p27": ("bottle", "#f5e3ef", "#c0557f", "MILKY"),
+    "fanta": ("bottle", "#f28c28", "#2f7d32", "FANTA"),
+    "sprite": ("bottle", "#7ed957", "#1f7a3d", "SPRITE"),
+    "black-bullet": ("can", "#1a1a1a", "#a51c1c", "BULLET"),
+    "monster-energy": ("can", "#141414", "#6ac32a", "MONSTER"),
+    "hollandia-yoghurt": ("pack", "#e8f2fb", "#1f5fa8", "YOGHURT"),
+    "5-alive": ("bottle", "#f28c28", "#c25a10", "5 ALIVE"),
+    "chivita-exotic": ("pack", "#f7e07a", "#c88a12", "CHIVITA"),
+    "orijin-bitters": ("bottle", "#f0e6d2", "#8a5a1a", "ORIJIN"),
     "p28": ("perfume", "#e9c3e0", "#8f3a7a", ""),
 }
 

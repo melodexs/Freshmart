@@ -70,7 +70,7 @@ Coca-Cola, `p13`:
     }
   ],
   "packImages": {
-    "Plastic": "/static/products/p13-plastic.webp",
+    "Plastic": "",
     "Bottle": "",
     "Can": "/static/products/p13-can.webp"
   }
@@ -162,9 +162,9 @@ Malt, `p26`:
     }
   ],
   "packImages": {
-    "Plastic": "/static/products/p26-plastic.webp",
-    "Bottle": "/static/products/p26-bottle.webp",
-    "Can": "/static/products/p26-can.webp"
+    "Plastic": "",
+    "Bottle": "",
+    "Can": ""
   }
 }
 ```
@@ -250,27 +250,29 @@ the price, and nothing can be added to the cart from it. It carries no size and 
 there is nothing to buy and nothing to invent. Every chip keeps its own photo slot, empty until
 an approved photograph is uploaded, and the product photo stays the fallback.
 
-### What is still missing for each coming packaging
+### What is still missing, and what was withdrawn
 
-The eight photographs the CEO supplied on 16 December are already in the shop as files
-(`apps/web/static/products/p13-plastic.webp`, `p13-can.webp`, `p25-plastic.webp`,
-`p25-bottle.webp`, `p25-can.webp`, `p26-plastic.webp`, `p26-bottle.webp`, `p26-can.webp`), so the
-bodies above can point at them the moment this branch is deployed. They ship with the code, not
-with the data.
+On 17 December the CEO withdrew the watermarked Coca-Cola plastic photograph and the
+creator-marked malt can photograph, and asked for the mixed malt brands to be resolved. So:
+
+- Coca-Cola Plastic and all three Malt slots are now empty and the product photo shows. The
+  Pepsi set and the Coca-Cola Can photograph remain.
+- The three malt photographs were three different brands (Malta Guinness bottle, Maltina plastic,
+  Amstel Malta can). One product cannot wear three brands, so none is used.
 
 | Packaging | Photograph | Price and size |
 |---|---|---|
-| Coca-Cola Plastic | supplied (`p13-plastic.webp`) | live, ₦500 to ₦12,000 |
-| Coca-Cola Bottle | **still missing**, product photo shows | **missing** |
+| Coca-Cola Plastic | withdrawn (watermarked), product photo shows | live, ₦500 to ₦12,000 |
+| Coca-Cola Bottle | missing, product photo shows | **missing** |
 | Coca-Cola Can | supplied (`p13-can.webp`) | **missing** |
 | Pepsi Plastic | supplied (`p25-plastic.webp`) | live, ₦500 to ₦12,000 |
 | Pepsi Bottle | supplied (`p25-bottle.webp`) | **missing** |
 | Pepsi Can | supplied (`p25-can.webp`) | **missing** |
-| Malt Plastic | supplied (`p26-plastic.webp`) | **missing** |
-| Malt Bottle | supplied (`p26-bottle.webp`) | live, ₦500 to ₦10,800 |
-| Malt Can | supplied (`p26-can.webp`) | **missing** |
-| Desperados Bottle | **still missing**, product photo shows | live, ₦1,000 |
-| Desperados Can | **still missing**, product photo shows | live, ₦1,000 |
+| Malt Plastic | withdrawn (mixed brand), product photo shows | **missing** |
+| Malt Bottle | withdrawn (mixed brand), product photo shows | live, ₦500 to ₦10,800 |
+| Malt Can | withdrawn (watermarked, mixed brand), product photo shows | **missing** |
+| Desperados Bottle | missing, product photo shows | live, ₦1,000 |
+| Desperados Can | missing, product photo shows | live, ₦1,000 |
 
 When a price and size are approved, the size is added to the product as a normal option carrying
 that packaging; the chip turns buyable with no further code change. When a photograph arrives it

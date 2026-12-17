@@ -155,7 +155,7 @@ PRODUCTS: list[dict] = [
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
         "packImages": {
-            "Plastic": "/static/products/p13-plastic.webp",
+            "Plastic": "",
             "Bottle": "",
             "Can": "/static/products/p13-can.webp",
         },
@@ -314,17 +314,96 @@ PRODUCTS: list[dict] = [
         "name": "Malt",
         "cat": "Drinks & Dairy",
         "emoji": "🍺",
-        "packImages": {
-            "Plastic": "/static/products/p26-plastic.webp",
-            "Bottle": "/static/products/p26-bottle.webp",
-            "Can": "/static/products/p26-can.webp",
-        },
+        # The three malt photographs supplied were three different brands (Malta Guinness,
+        # Maltina, Amstel Malta), so they are not used: one product cannot wear three brands.
+        # The slots stay, empty, and the product photo shows until one brand's set arrives.
+        "packImages": {"Plastic": "", "Bottle": "", "Can": ""},
         "options": [
             {"label": "1 bottle", "pack": "Bottle", "price": 500},
             {"label": "6 bottles", "pack": "Bottle", "price": 2800},
             {"label": "12 bottles", "pack": "Bottle", "price": 5500},
             {"label": "24 bottles", "pack": "Bottle", "price": 10800},
         ],
+    },
+    {
+        # Listed, not priced. The CEO confirmed the packaging, and the shop has no price for
+        # either drink yet, so both are shown as coming and neither can be ordered.
+        "id": "fanta",
+        "name": "Fanta",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍊",
+        "packImages": {
+            "Plastic": "",
+            "Bottle": "/static/products/fanta-bottle.webp",
+            "Can": "/static/products/fanta-can.webp",
+        },
+        "options": [
+            {"label": "Plastic", "pack": "Plastic"},
+            {"label": "Bottle", "pack": "Bottle"},
+            {"label": "Can", "pack": "Can"},
+        ],
+    },
+    {
+        "id": "sprite",
+        "name": "Sprite",
+        "cat": "Drinks & Dairy",
+        "emoji": "🥤",
+        "packImages": {
+            "Plastic": "/static/products/sprite-plastic.webp",
+            "Bottle": "/static/products/sprite-bottle.webp",
+            "Can": "/static/products/sprite-can.webp",
+        },
+        "options": [
+            {"label": "Plastic", "pack": "Plastic"},
+            {"label": "Bottle", "pack": "Bottle"},
+            {"label": "Can", "pack": "Can"},
+        ],
+    },
+    {
+        # Listed, not priced, packaging not confirmed. The CEO named this drink; no price, size
+        # or packaging is confirmed for it, so nothing here claims one.
+        "id": "black-bullet",
+        "name": "Black Bullet",
+        "cat": "Drinks & Dairy",
+        "emoji": "🥫",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "monster-energy",
+        "name": "Monster Energy Drink",
+        "cat": "Drinks & Dairy",
+        "emoji": "⚡",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "hollandia-yoghurt",
+        "name": "Hollandia Yoghurt",
+        "cat": "Drinks & Dairy",
+        "emoji": "🥛",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "5-alive",
+        "name": "5 Alive",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍊",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "chivita-exotic",
+        "name": "Chivita Exotic",
+        "cat": "Drinks & Dairy",
+        "emoji": "🧃",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        # No photograph: the only image supplied was a Google Images screenshot, which is not a
+        # product photograph. The drawn artwork stands in until a real picture arrives.
+        "id": "orijin-bitters",
+        "name": "Orijin Bitters",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍹",
+        "options": [{"label": "Size to be confirmed"}],
     },
     {
         "id": "p27",
