@@ -46,7 +46,7 @@ def buy(client, pid, qty=1):
 def test_everything_shows_by_default(client):
     from app import catalogue
 
-    assert len(run(catalogue.shelf())) == 28
+    assert len(run(catalogue.shelf())) == 37
 
 
 def test_search_matches_name_and_category_ignoring_case(client):
@@ -78,7 +78,11 @@ def test_price_sorting_both_ways(client):
 
     asc = [catalogue.from_price(p) for p in run(catalogue.shelf(sort="price-asc"))]
     desc = [catalogue.from_price(p) for p in run(catalogue.shelf(sort="price-desc"))]
-    assert asc == sorted(asc) and desc == sorted(desc, reverse=True)
+    # a drink listed before its price is confirmed has no price, so it sorts last both ways
+    priced_asc = [x for x in asc if x is not None]
+    priced_desc = [x for x in desc if x is not None]
+    assert priced_asc == sorted(priced_asc) and priced_desc == sorted(priced_desc, reverse=True)
+    assert asc[-1] is None and desc[-1] is None, "unpriced drinks come last, never as free"
 
 
 def test_name_sorting(client):
@@ -179,7 +183,7 @@ def test_sold_out_products_sort_last_but_still_show(client):
 
     edit("p1", stock=0)
     got = ids(run(catalogue.shelf()))
-    assert got[-1] == "p1" and len(got) == 28
+    assert got[-1] == "p1" and len(got) == 37
 
 
 def test_related_products_share_the_category_and_skip_the_product_itself(client):

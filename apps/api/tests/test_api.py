@@ -23,7 +23,7 @@ def signup(c, **over):
 def test_products(client):
     r = client.get("/api/products")
     j = r.json()
-    assert r.status_code == 200 and j["deliveryFee"] == 800 and len(j["products"]) == 28
+    assert r.status_code == 200 and j["deliveryFee"] == 800 and len(j["products"]) == 37
 
 
 def test_signup_login_me_logout(client):

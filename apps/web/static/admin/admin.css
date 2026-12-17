@@ -134,3 +134,10 @@ tr.fresh td:first-child{box-shadow:inset 4px 0 0 #d9531e}
 .fm-dialog-actions .btn{min-width:130px;}
 .fm-dialog-actions .btn:disabled{opacity:.6; cursor:progress;}
 @media (max-width:420px){ .fm-dialog-actions{flex-direction:column-reverse;} .fm-dialog-actions .btn{width:100%;} }
+
+/* One photo slot per packaging: name, thumbnail, upload/replace and remove. */
+.packphotos{display:grid;gap:6px;margin-bottom:4px}
+.packphoto{grid-template-columns:84px 1fr}
+.packphoto .packname{font-weight:600;font-size:.86rem}
+.packphoto .optphoto{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media (max-width:520px){ .packphoto{grid-template-columns:1fr} }

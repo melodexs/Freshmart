@@ -30,6 +30,62 @@ async def categories() -> list[str]:
     return list(dict.fromkeys(p["cat"] for p in await db.list_products()))
 
 
+PACK_ORDER = ("Plastic", "Bottle", "Can")
+
+
+def _priced(option: dict) -> bool:
+    """A size is sellable only when it carries a real price. Zero or missing is not a price."""
+    price = option.get("price")
+    return isinstance(price, (int, float)) and not isinstance(price, bool) and price > 0
+
+
+def is_priced(product: dict) -> bool:
+    """Whether any size of this product can be bought at all.
+
+    A drink can be listed before its prices are confirmed, so the shop can show it is coming. It
+    is then visible, has no price, and cannot be added to a cart or ordered.
+    """
+    return any(_priced(o) for o in product.get("options") or [])
+
+
+def packs(product: dict) -> list[str]:
+    """Every packaging this product offers, in the order the shop lists it.
+
+    The packaging slots say which packagings the shop offers, so a packaging can be listed
+    before it has a price or a size. A packaging named by a size is always offered too, so a
+    missing slot can never hide a size that has a price. Products with neither return an empty
+    list and keep the plain size selector.
+    """
+    offered = set(product.get("packImages") or {})
+    for option in product.get("options") or []:
+        pack = option.get("pack")
+        if pack:
+            offered.add(pack)
+    known = [pk for pk in PACK_ORDER if pk in offered]
+    return known + sorted(offered.difference(PACK_ORDER))
+
+
+def pack_rows(product: dict) -> list[dict]:
+    """Each packaging with its photo slot and whether a customer can buy it yet.
+
+    A packaging is on sale only when at least one of its sizes has a real price and a label. A
+    packaging the shop lists but has not priced yet is returned with onSale false, so the page
+    can show it as coming rather than offering a purchase with nothing behind it.
+    """
+    slots = product.get("packImages") or {}
+    rows = []
+    for pack in packs(product):
+        sizes = [o for o in product.get("options") or [] if o.get("pack") == pack]
+        rows.append(
+            {
+                "name": pack,
+                "image": slots.get(pack) or "",
+                "onSale": any(_priced(o) and (o.get("label") or "").strip() for o in sizes),
+            }
+        )
+    return rows
+
+
 async def find_option(product_id, option_index):
     """Same contract as products.find_option, but against the live catalogue.
 
@@ -44,6 +100,8 @@ async def find_option(product_id, option_index):
         return None
     if option_index < 0 or option_index >= len(product["options"]):
         return None
+    if not _priced(product["options"][option_index]):
+        return None  # listed but not priced yet: nothing to charge, so it cannot be bought
     return product, product["options"][option_index]
 
 
@@ -182,16 +240,24 @@ async def eta_for_area(name) -> str:
     return ""
 
 
-def from_price(p: dict) -> int:
-    """The smallest size's price: the 'from' price shoppers see first."""
-    return min(o["price"] for o in p["options"])
+def from_price(p: dict) -> int | None:
+    """The smallest priced size: the 'from' price shoppers see first.
+
+    A drink listed before its prices are confirmed has no priced size, so it sorts as no price
+    at all rather than pretending to be free.
+    """
+    prices = [o["price"] for o in p["options"] if _priced(o)]
+    return min(prices) if prices else None
 
 
 def discount_percent(p: dict, index: int = 0) -> int | None:
     """Whole-number percent off for a size, when the admin set an old price. Otherwise None."""
     was = (p.get("comparePrices") or [None] * len(p["options"]))[index : index + 1]
     was = was[0] if was else None
-    now = p["options"][index]["price"]
+    option = (p.get("options") or [])[index] if index < len(p.get("options") or []) else {}
+    now = option.get("price")
+    if not isinstance(now, (int, float)) or isinstance(now, bool) or now <= 0:
+        return None  # no confirmed price, so there is no percentage off to show
     if isinstance(was, int) and was > now:
         return round((was - now) * 100 / was)
     return None
@@ -260,9 +326,11 @@ async def shelf(
         if words and not matches_search(p, words):
             continue
         price = from_price(p)
-        if min_price is not None and price < min_price:
+        # A drink with no confirmed price is left out of a price-filtered view, never treated as
+        # free, and it still sorts last rather than crashing a price sort.
+        if min_price is not None and (price is None or price < min_price):
             continue
-        if max_price is not None and price > max_price:
+        if max_price is not None and (price is None or price > max_price):
             continue
         if only_ids is not None and p["id"] not in only_ids:
             continue
@@ -280,9 +348,9 @@ async def shelf(
     elif sort == "popular":
         items.sort(key=lambda p: (-pop.get(p["id"], 0), p.get("sort", 0)))
     elif sort == "price-asc":
-        items.sort(key=from_price)
+        items.sort(key=lambda p: (from_price(p) is None, from_price(p) or 0))
     elif sort == "price-desc":
-        items.sort(key=from_price, reverse=True)
+        items.sort(key=lambda p: (from_price(p) is not None, from_price(p) or 0), reverse=True)
     elif sort == "name":
         items.sort(key=lambda p: p["name"].lower())
     items.sort(key=lambda p: not in_stock(p))  # stable: sold-out products go last

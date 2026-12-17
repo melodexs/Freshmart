@@ -177,6 +177,7 @@ async def save_product(p: dict) -> None:
             "emoji": p.get("emoji", ""),
             "description": p.get("description", ""),
             "image": p.get("image", ""),
+            "packImages": p.get("packImages") or {},
             "options": p["options"],
             "comparePrices": p.get("comparePrices") or [],
             "stock": p.get("stock"),

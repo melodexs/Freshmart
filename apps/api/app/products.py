@@ -154,11 +154,19 @@ PRODUCTS: list[dict] = [
         "name": "Coca-Cola",
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
+        # All three packaging photographs are the CEO's own: the plastic bottle (its painted
+        # checkerboard removed, since a JPEG cannot carry real transparency), the glass bottle and
+        # the can. Bottle stays coming soon because no Bottle size is priced.
+        "packImages": {
+            "Plastic": "/static/products/p13-plastic.webp",
+            "Bottle": "/static/products/p13-bottle.webp",
+            "Can": "/static/products/p13-can.webp",
+        },
         "options": [
-            {"label": "1 plastic", "price": 450},
-            {"label": "6 plastics", "price": 2400},
-            {"label": "12 plastics", "price": 4700},
-            {"label": "24 plastics", "price": 9200},
+            {"label": "1 plastic", "pack": "Plastic", "price": 450},
+            {"label": "6 plastics", "pack": "Plastic", "price": 2400},
+            {"label": "12 plastics", "pack": "Plastic", "price": 4700},
+            {"label": "24 plastics", "pack": "Plastic", "price": 9200},
         ],
     },
     {
@@ -292,23 +300,131 @@ PRODUCTS: list[dict] = [
         "name": "Pepsi",
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
+        "packImages": {
+            "Plastic": "/static/products/p25-plastic.webp",
+            "Bottle": "/static/products/p25-bottle.webp",
+            "Can": "/static/products/p25-can.webp",
+        },
         "options": [
-            {"label": "1 plastic", "price": 450},
-            {"label": "6 plastics", "price": 2400},
-            {"label": "12 plastics", "price": 4700},
-            {"label": "24 plastics", "price": 9200},
+            {"label": "1 plastic", "pack": "Plastic", "price": 450},
+            {"label": "6 plastics", "pack": "Plastic", "price": 2400},
+            {"label": "12 plastics", "pack": "Plastic", "price": 4700},
+            {"label": "24 plastics", "pack": "Plastic", "price": 9200},
         ],
     },
     {
         "id": "p26",
-        "name": "Malt",
+        "name": "Amstel Malta",
         "cat": "Drinks & Dairy",
         "emoji": "🍺",
+        # The brand is Amstel Malta: the CEO settled it on 17 December. Only Amstel Malta
+        # photographs are used, so the Malta Guinness and Maltina pictures are gone for good.
+        # The can has its own photograph; no bottle or plastic Amstel Malta photo exists yet, so
+        # those two slots stay empty and the product photo shows.
+        "packImages": {
+            "Plastic": "",
+            "Bottle": "",
+            "Can": "/static/products/p26-can.webp",
+        },
         "options": [
-            {"label": "1 bottle", "price": 500},
-            {"label": "6 bottles", "price": 2800},
-            {"label": "12 bottles", "price": 5500},
-            {"label": "24 bottles", "price": 10800},
+            {"label": "1 bottle", "pack": "Bottle", "price": 500},
+            {"label": "6 bottles", "pack": "Bottle", "price": 2800},
+            {"label": "12 bottles", "pack": "Bottle", "price": 5500},
+            {"label": "24 bottles", "pack": "Bottle", "price": 10800},
+        ],
+    },
+    {
+        # Listed, not priced. The CEO confirmed the packaging, and the shop has no price for
+        # either drink yet, so both are shown as coming and neither can be ordered.
+        "id": "fanta",
+        "name": "Fanta",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍊",
+        "packImages": {
+            "Plastic": "/static/products/fanta-plastic.webp",
+            "Bottle": "/static/products/fanta-bottle.webp",
+            "Can": "/static/products/fanta-can.webp",
+        },
+        "options": [
+            {"label": "Plastic", "pack": "Plastic"},
+            {"label": "Bottle", "pack": "Bottle"},
+            {"label": "Can", "pack": "Can"},
+        ],
+    },
+    {
+        "id": "sprite",
+        "name": "Sprite",
+        "cat": "Drinks & Dairy",
+        "emoji": "🥤",
+        "packImages": {
+            "Plastic": "/static/products/sprite-plastic.webp",
+            "Bottle": "/static/products/sprite-bottle.webp",
+            "Can": "/static/products/sprite-can.webp",
+        },
+        "options": [
+            {"label": "Plastic", "pack": "Plastic"},
+            {"label": "Bottle", "pack": "Bottle"},
+            {"label": "Can", "pack": "Can"},
+        ],
+    },
+    {
+        # Listed, not priced, packaging not confirmed. The CEO named this drink; no price, size
+        # or packaging is confirmed for it, so nothing here claims one.
+        "id": "black-bullet",
+        "name": "Black Bullet",
+        "cat": "Drinks & Dairy",
+        "emoji": "🥫",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "monster-energy",
+        "name": "Monster Energy Drink",
+        "cat": "Drinks & Dairy",
+        "emoji": "⚡",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "hollandia-yoghurt",
+        "name": "Hollandia Yoghurt",
+        "cat": "Drinks & Dairy",
+        "emoji": "🥛",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "5-alive",
+        "name": "5 Alive",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍊",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        "id": "chivita-exotic",
+        "name": "Chivita Exotic",
+        "cat": "Drinks & Dairy",
+        "emoji": "🧃",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        # No photograph: the only image supplied was a Google Images screenshot, which is not a
+        # product photograph. The drawn artwork stands in until a real picture arrives.
+        "id": "orijin-bitters",
+        "name": "Orijin Bitters",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍹",
+        "options": [{"label": "Size to be confirmed"}],
+    },
+    {
+        # The live shop sells Desperados by the bottle and by the can, and only those two, so it is
+        # restored here exactly as it stands in production: same id, same name, same two prices, and
+        # no Plastic slot at all. No size, volume, stock or availability is invented.
+        "id": "desperado",
+        "name": "Desperado",
+        "cat": "Drinks & Dairy",
+        "emoji": "🍺",
+        "packImages": {"Bottle": "", "Can": ""},
+        "options": [
+            {"label": "Bottle", "pack": "Bottle", "price": 1000},
+            {"label": "Can", "pack": "Can", "price": 1000},
         ],
     },
     {

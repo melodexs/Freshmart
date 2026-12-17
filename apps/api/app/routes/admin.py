@@ -32,6 +32,8 @@ router = APIRouter(dependencies=[Depends(auth.require_active_staff)])
 
 MAX_PRICE = 10_000_000
 MAX_OPTIONS = 12
+# The packaging a drink can come in. Anything else is a typo, not a variant.
+PACKS = ("Bottle", "Plastic", "Can")
 LOW_STOCK = 5
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
@@ -65,6 +67,59 @@ def clean_text(v, limit: int) -> str:
     return " ".join(str(v or "").split())[:limit] if isinstance(v, str) else ""
 
 
+def clean_photo(value) -> str | None:
+    """An uploaded photo path or an https link, or "" for no photo. None means it is not one."""
+    path = clean_text(value, 300)
+    if not path:
+        return ""
+    if (
+        MEDIA_RE.fullmatch(path)
+        or path.startswith("/static/products/")
+        or path.startswith("https://")
+    ):
+        return path
+    return None
+
+
+def parse_pack_images(b: dict, existing: dict | None) -> tuple[dict[str, str] | None, str | None]:
+    """One photo slot per packaging the shop offers, and the list of those packagings.
+
+    The slots double as the packaging list: a packaging with a slot is offered to customers,
+    and it keeps that slot whether or not a photo has been uploaded yet. A key sent by the form
+    sets that slot; a key left out keeps whatever is stored, the same way the product photo
+    behaves, so an older form or a script can never wipe a packaging photo or a packaging it
+    did not know about.
+    """
+    raw = b.get("packImages")
+    stored = (existing or {}).get("packImages") or {}
+    if raw is None:
+        return {pack: clean_text(stored.get(pack), 300) for pack in PACKS if pack in stored}, None
+    if not isinstance(raw, dict):
+        return None, "Packaging photos must be one entry per packaging."
+    unknown = [k for k in raw if k not in PACKS]
+    if unknown:
+        return None, f"Unknown packaging {unknown[0]}. Use Bottle, Plastic or Can."
+    out: dict[str, str] = {}
+    for pack in PACKS:
+        if pack not in raw and pack not in stored:
+            continue
+        value = clean_photo(raw.get(pack, stored.get(pack, "")))
+        if value is None:
+            return None, f"The {pack} photo must be an uploaded photo or an https link."
+        out[pack] = value
+    return out, None
+
+
+def _slots_for_options(slots: dict[str, str] | None, options: list[dict]) -> dict[str, str]:
+    """Every packaging a size names keeps a slot, even if the form left it out."""
+    out = dict(slots or {})
+    for option in options:
+        pack = option.get("pack")
+        if pack and pack not in out:
+            out[pack] = ""
+    return out
+
+
 def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | None]:
     """Validate a product from the admin form. Returns (product, None) or (None, message)."""
     name = clean_text(b.get("name"), 80)
@@ -75,32 +130,66 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
         return None, "Please choose a category."
     raw_opts = b.get("options")
     if not isinstance(raw_opts, list) or not 1 <= len(raw_opts) <= MAX_OPTIONS:
-        return None, f"Add between 1 and {MAX_OPTIONS} sizes with prices."
+        return None, f"Add between 1 and {MAX_OPTIONS} sizes."
     options, compare = [], []
     for o in raw_opts:
         if not isinstance(o, dict):
-            return None, "Each size needs a label and a price."
+            return None, "Each size needs a label."
         label = clean_text(o.get("label"), 40)
-        price = clean_int(o.get("price"), 1, MAX_PRICE)
-        if not label or price is None:
-            return None, "Each size needs a label and a whole-number price in naira."
+        if not label:
+            return None, "Each size needs a label."
+        # A size can be listed before its price is confirmed. It then carries no price at all,
+        # so it cannot be bought: the shop shows it as coming and the order API refuses it.
+        raw_price = o.get("price")
+        if raw_price in (None, ""):
+            price = None
+        else:
+            price = clean_int(raw_price, 1, MAX_PRICE)
+            if price is None:
+                return None, f"The price for {label} must be a whole number in naira, or blank."
         was = o.get("was")
         was_n = None if was in (None, "", 0) else clean_int(was, 1, MAX_PRICE)
-        if was not in (None, "", 0) and (was_n is None or was_n <= price):
-            return None, f"The old price for {label} must be higher than its current price."
-        options.append({"label": label, "price": price})
+        if was not in (None, "", 0):
+            if price is None:
+                return None, f"{label} has no price yet, so it cannot have an old price."
+            if was_n is None or was_n <= price:
+                return None, f"The old price for {label} must be higher than its current price."
+        option = {"label": label} if price is None else {"label": label, "price": price}
+        pack = clean_text(o.get("pack"), 20)
+        if pack and pack not in PACKS:
+            return None, f"Packaging for {label} must be Bottle, Plastic or Can, or left empty."
+        if pack:
+            option["pack"] = pack
+        option_image = clean_text(o.get("image"), 300)
+        if option_image and not (
+            MEDIA_RE.fullmatch(option_image)
+            or option_image.startswith("/static/products/")
+            or option_image.startswith("https://")
+        ):
+            return None, f"The photo for {label} must be an uploaded photo or an https link."
+        if option_image:
+            option["image"] = option_image
+        options.append(option)
         compare.append(was_n)
     stock_raw = b.get("stock")
     stock = None if stock_raw in (None, "") else clean_int(stock_raw, 0, 1_000_000)
     if stock_raw not in (None, "") and stock is None:
         return None, "Stock must be a whole number, or left empty to not track it."
-    image = clean_text(b.get("image"), 300)
+    # An update that does not mention the photo keeps the one already on the product, so a
+    # script or an older form can never wipe it by accident.
+    if b.get("image") is None and existing:
+        image = existing.get("image", "")
+    else:
+        image = clean_text(b.get("image"), 300)
     if image and not (
         MEDIA_RE.fullmatch(image)
         or image.startswith("/static/products/")
         or image.startswith("https://")
     ):
         return None, "The image must be an uploaded photo or an https link."
+    pack_images, pack_error = parse_pack_images(b, existing)
+    if pack_error:
+        return None, pack_error
     pid = existing["id"] if existing else clean_text(b.get("id"), 40).lower()
     if not existing and not ID_RE.match(pid):
         return None, "The product code can use letters, numbers, - and _ only."
@@ -113,6 +202,7 @@ def parse_product(b: dict, existing: dict | None) -> tuple[dict | None, str | No
         "emoji": clean_text(b.get("emoji"), 8),
         "description": clean_text(b.get("description"), 600),
         "image": image,
+        "packImages": _slots_for_options(pack_images, options),
         "options": options,
         "comparePrices": compare,
         "stock": stock,

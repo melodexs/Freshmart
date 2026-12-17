@@ -81,9 +81,9 @@ def test_a_wrong_staff_key_is_refused(admin):
     )
 
 
-def test_staff_can_list_all_28_starter_products(admin):
+def test_staff_can_list_every_product(admin):
     r = admin.get("/api/store/admin/products", headers=STAFF)
-    assert r.status_code == 200 and len(r.json()["products"]) == 28
+    assert r.status_code == 200 and len(r.json()["products"]) == 37
 
 
 def test_create_edit_and_hide_a_product(admin):
@@ -198,7 +198,7 @@ def test_overview_counts_orders_revenue_and_low_stock(admin):
     d = admin.get("/api/store/admin/overview", headers=STAFF).json()
     assert d["totalOrders"] == 1 and d["pendingOrders"] == 1 and d["customers"] == 1
     assert d["revenue"] == o["total"] and d["todaySales"] == o["total"]
-    assert d["products"] == 28 and [x["id"] for x in d["lowStock"]] == ["p2"]
+    assert d["products"] == 37 and [x["id"] for x in d["lowStock"]] == ["p2"]
     assert len(d["last7Days"]) == 7 and d["last7Days"][-1]["revenue"] == o["total"]
 
 

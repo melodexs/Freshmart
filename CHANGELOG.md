@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-16 — Packaging selector for Coca-Cola, Pepsi, Malt and Desperados
+
+- A drink whose sizes name a packaging (Bottle, Plastic, Can) now shows a Packaging row above the
+  size picker. Choosing one narrows the sizes to that packaging, shows that packaging's own photo
+  when there is one, and keeps the price and size label in step. Nothing reloads.
+- Each packaging has its own photo slot on the product. A slot can be empty: the product photo
+  stays the fallback, so no packaging ever shows a broken image or another drink's picture.
+- A packaging can be listed before it has a price and a size. It then appears with a "soon" tag,
+  disabled, and the page says which packagings are still coming. It cannot be selected, cannot
+  replace the size list or the price, and nothing can be ordered from it: the server also refuses
+  any size with no positive price. Coca-Cola, Pepsi and Malt therefore show Plastic, Bottle and
+  Can while only the packaging they sell today can be bought; Desperados shows Bottle and Can,
+  both buyable at N1,000.
+- The product editor gained a Packaging photos block with one upload, replace and remove control
+  per packaging, so editing one packaging's photo never touches another's. A packaging a size
+  names always keeps its slot.
+- Eight more drinks are in the product data source, all marked coming soon because no price is
+  confirmed for any of them: Fanta and Sprite (Plastic, Bottle and Can each) plus Black Bullet,
+  Monster Energy Drink, Hollandia Yoghurt, 5 Alive, Chivita Exotic and Orijin Bitters, which offer
+  no packaging at all because nobody has confirmed theirs.
+- A size can now be saved with no price. The drink is then listed, marked coming soon, shown with
+  no add-to-cart control, and refused by the order API, so a drink can be listed before its price
+  is agreed without inventing one.
+- The generic Malt product is now **Amstel Malta**: same id `p26`, same ₦500, with the supplied
+  Amstel Malta can photograph in its Can slot. The Malta Guinness and Maltina pictures are gone.
+- Fanta Plastic and Orijin Bitters use the clean photographs the CEO supplied. Coca-Cola Bottle
+  carries the supplied glass-bottle photograph, still coming soon because no size is priced.
+  Coca-Cola Plastic now carries the CEO's clean plastic-bottle photograph. Its supplied JPEG
+  carried a painted white/grey checkerboard standing in for transparency, so the grid was removed
+  and the bottle composited on white, with the label left intact. The Chivita Exotic crop was widened
+  from 72% to 80% so the whole carton is in frame.
+- Coca-Cola, Pepsi and Malt now list Plastic, Bottle and Can, and Desperados lists Bottle and Can
+  only. The eight packaging photographs supplied on 16 December are in
+  `apps/web/static/products/` and fill their slots; Coca-Cola bottle and both Desperados
+  packagings have no photograph yet and show the product photo. Nothing new is priced, so those
+  chips stay marked soon and cannot be bought.
+
 ## 2026-12-11 — Two duplicate homepage sections removed
 
 - The homepage no longer shows the Best sellers and New arrivals shelves. Their headings, the

@@ -261,7 +261,7 @@ def test_stylesheet_respects_reduced_motion(client):
 
 def test_grid_shows_a_result_count(client):
     all_html = client.get("/ui/products").text
-    assert 'id="resultCount">28 items<' in all_html
+    assert 'id="resultCount">37 items<' in all_html
     one = client.get("/ui/products", params={"q": "yam"}).text
     assert 'id="resultCount">1 item<' in one
 

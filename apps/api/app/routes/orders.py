@@ -22,6 +22,17 @@ from ..phone import normalise as normalise_phone
 router = APIRouter()
 
 MAX_LINES = 100
+
+
+def _pack_label(option: dict) -> str:
+    """How a line reads in the order: the packaging first, unless the label already says it."""
+    pack = option.get("pack")
+    label = option["label"]
+    if not pack or pack.lower() in label.lower():
+        return label
+    return f"{pack}, {label}"
+
+
 MAX_QTY = 1000
 
 
@@ -114,7 +125,7 @@ async def place_order(
             return err(409, f"Sorry, {product['name']} is {left}.")
         lines.append(
             {
-                "name": f"{product['name']} ({option['label']})",
+                "name": f"{product['name']} ({_pack_label(option)})",
                 "qty": qty,
                 "price": option["price"],
                 "note": str(raw.get("note") or "")[:300],

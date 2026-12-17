@@ -17,33 +17,62 @@
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Shop</a> <span aria-hidden="true">›</span> <a href="/?cat={{ p.cat|urlencode }}">{{ p.cat }}</a> <span aria-hidden="true">›</span> <span>{{ p.name }}</span></nav>
   <div class="grid pdp-grid" id="productGrid">
     <div class="card pdp-card" data-product-id="{{ p.id }}" data-cat="{{ p.cat }}">
-      <div class="pdp-media"><div class="thumb"{% if p.id|frame_colour %} style="--frame:{{ p.id|frame_colour }}"{% endif %}>{{ p|product_art }}</div></div>
+      <div class="pdp-media" id="pdpMedia" data-base-photo="{{ (p|photo_for) or '' }}"><div class="thumb"{% if p.id|frame_colour %} style="--frame:{{ p.id|frame_colour }}"{% endif %}>{{ p|product_art }}</div></div>
       <div class="pdp-info">
         <div class="pdp-top"><span class="pill-cat">{{ p.cat }}</span>
           <span id="favSlot">{% include "partials/fav_button.html" with context %}</span></div>
         <h1>{{ p.name }}</h1>
         {% if p.description %}<p class="pdp-desc">{{ p.description }}</p>{% endif %}
+        {% if packs %}
+          <div class="pack-pick">
+            <span class="pdp-label" id="packLabel">Packaging</span>
+            <div class="pack-select" role="radiogroup" aria-labelledby="packLabel" data-pack-group>
+              {% set buyable = pack_rows|selectattr('onSale')|list %}
+              {% for row in pack_rows %}
+              {% set first_on_sale = row.onSale and buyable and buyable[0].name == row.name %}
+              <button type="button" class="pack-chip{% if not row.onSale %} soon{% endif %}" role="radio"
+                aria-checked="{{ 'true' if first_on_sale else 'false' }}"
+                {% if not row.onSale %}aria-disabled="true" disabled title="{{ row.name }} is coming: its price and size are not confirmed yet"{% endif %}
+                data-pack="{{ row.name }}" data-pack-image="{{ row.image }}" data-available="{{ 'true' if row.onSale else 'false' }}">{{ row.name }}{% if not row.onSale %} <span class="soon-tag">soon</span>{% endif %}</button>
+              {% endfor %}
+            </div>
+            {% set waiting = pack_rows|rejectattr('onSale')|map(attribute='name')|list %}
+            {% if waiting %}
+            {% set named = waiting[0] if waiting|length == 1 else waiting[:-1]|join(', ') ~ ' and ' ~ waiting[-1] %}
+            <p class="pack-note" id="packNote">{{ named }} {{ 'are' if waiting|length > 1 else 'is' }} coming to {{ p.name }} once the price and size are confirmed.</p>
+            {% endif %}
+          </div>
+        {% endif %}
         {% if p.options|length > 1 %}
-          <label class="pdp-label" for="sizeSel">Size</label>
-          <select id="sizeSel" class="opt-select" aria-label="Choose size for {{ p.name }}">
-            {% for o in p.options %}<option value="{{ loop.index0 }}" data-price="{{ o.price }}">{{ o.label }}</option>{% endfor %}
+          <label class="pdp-label" for="sizeSel">{% if packs %}Pack size{% else %}Size{% endif %}</label>
+          <select id="sizeSel" class="opt-select" aria-label="Choose size for {{ p.name }}"{% if packs %} data-pack-select{% endif %}>
+            {% for o in p.options %}<option value="{{ loop.index0 }}" data-price="{{ o.price if o.price is defined else '' }}" data-pack="{{ o.pack or '' }}" data-image="{{ o.image or '' }}">{{ o.label }}</option>{% endfor %}
           </select>
+          <div class="unit" id="pdpUnit" hidden>{{ p.options[0].label }}</div>
         {% else %}
-          <div class="unit">{{ p.options[0].label }}</div>
+          <div class="unit" id="pdpUnit">{{ p.options[0].label }}</div>
         {% endif %}
         <div class="row pdp-price-row">
-          <div class="price">{{ p.options[0].price|naira }}</div>
-          {% set pct = discount(p, 0) %}
+          {% set head = p|head_price %}
+          {% if head %}
+          <div class="price">{{ head.price|naira }}</div>
+          {% set pct = discount(p, head.index) %}
           {% if pct %}<s class="was" aria-label="Previous price">{{ p.comparePrices[0]|naira }}</s><span class="off-badge">{{ pct }}% off</span>{% endif %}
+          {% else %}
+          <div class="price soon-price">Price to be confirmed</div>
+          <span class="soon-tag">coming soon</span>
+          {% endif %}
         </div>
-        {% if not in_stock %}
+        {% if not priced %}
+          <div class="stock-note">Not on sale yet. The price and sizes are not confirmed, so this drink cannot be ordered.</div>
+        {% elif not in_stock %}
           <div class="stock-note sold-out">Out of stock</div>
         {% else %}
           {% if p.stock is not none and p.stock <= 5 %}<div class="stock-note low">Only {{ p.stock }} left</div>
           {% elif p.stock is not none %}<div class="stock-note ok">In stock</div>{% endif %}
           <div class="qtyArea"></div>
         {% endif %}
-        <script type="application/json" class="product-data">{{ {"id": p.id, "name": p.name, "emoji": p.emoji, "photo": (p|photo_for or ""), "options": p.options}|tojson }}</script>
+        <script type="application/json" class="product-data">{{ {"id": p.id, "name": p.name, "emoji": p.emoji, "photo": (p|photo_for or ""), "packImages": (p.packImages or {}), "options": p.options}|tojson }}</script>
         <ul class="pdp-points"><li>Delivered across Otukpo</li><li>Pay on delivery available</li><li>Prices in Nigerian naira</li></ul>
         {% if whatsapp %}<a class="btn-ghost pdp-ask" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer">Ask about this product on WhatsApp</a>{% endif %}
       </div>
@@ -87,7 +116,7 @@
     <div class="grid" id="relatedGrid">
       {% for r in related %}
       <a class="card rel-card" href="/product/{{ r.id }}"><div class="thumb"{% if r.id|frame_colour %} style="--frame:{{ r.id|frame_colour }}"{% endif %}>{{ r|product_art }}</div>
-        <h3>{{ r.name }}</h3><div class="price">{{ r.options[0].price|naira }}</div></a>
+        <h3>{{ r.name }}</h3>{% if r|priced %}<div class="price">{{ (r|head_price).price|naira }}</div>{% else %}<div class="price soon-price">Coming soon</div>{% endif %}</a>
       {% endfor %}
     </div>
   </section>
@@ -100,4 +129,5 @@
 {% include "partials/modals.html" %}
 <script src="/static/js/reviews.js" defer></script>
 <script id="app-config" type="application/json">{{ {"deliveryFee": delivery_fee, "freeDeliveryUpTo": free_delivery_up_to, "areas": areas, "bank": bank, "monnifyReady": monnify_ready}|tojson }}</script>
+<script src="/static/js/variants.js" defer></script>
 {% endblock %}
