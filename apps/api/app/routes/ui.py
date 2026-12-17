@@ -79,9 +79,51 @@ async def _testimonials() -> list[dict]:
     return [{**public(r), "product": names.get(r["productId"], "")} for r in rows]
 
 
-@router.get("/", response_class=HTMLResponse)
-async def home(request: Request):
+
+async def departments() -> list[dict]:
+    """Departments and their real sub-types, with counts, straight from the catalogue.
+
+    The sidebar and the mobile drawer are built from this, so a department can never be
+    shown that has no products behind it.
+    """
     products = await catalogue.all_products()
+    grouped: dict[str, dict] = {}
+    for p in products:
+        row = grouped.setdefault(p["cat"], {"count": 0, "subs": {}})
+        row["count"] += 1
+        sub = (p.get("sub") or "").strip()
+        if sub:
+            row["subs"][sub] = row["subs"].get(sub, 0) + 1
+    out = []
+    for name in await catalogue.categories():
+        row = grouped.get(name)
+        if not row:
+            continue
+        out.append(
+            {
+                "name": name,
+                "count": row["count"],
+                "subs": [
+                    {"name": k, "count": v} for k, v in sorted(row["subs"].items())
+                ],
+            }
+        )
+    return out
+
+
+def _visible(products: list[dict]) -> list[dict]:
+    """Products a shopper can actually see: active and not sold out."""
+    return [
+        p for p in products if p.get("active", True) and (p.get("stock") is None or p.get("stock") > 0)
+    ]
+
+
+@router.get("/", response_class=HTMLResponse)
+async def home(request: Request, cat: str = "All", sub: str = "", q: str = ""):
+    products = await catalogue.all_products()
+    all_cats = await catalogue.categories()
+    if cat not in ("All", *all_cats):
+        cat = "All"
     counts: dict[str, int] = {}
     for p in products:
         counts[p["cat"]] = counts.get(p["cat"], 0) + 1
@@ -96,39 +138,43 @@ async def home(request: Request):
             seen.add(pr["cat"])
             picks.append({"id": pr["id"], "name": pr["name"], "photo": photo})
     hero_picks = picks[:4]
-    shelves = [
-        {
-            "key": "best",
-            "title": "Best sellers",
-            "items": await catalogue.shelf(section="best", limit=6),
-        },
-        {
-            "key": "offers",
-            "title": "Special offers",
-            "items": await catalogue.shelf(section="offers", limit=6),
-        },
-        {
-            "key": "new",
-            "title": "New arrivals",
-            "items": await catalogue.shelf(section="new", limit=6),
-        },
-        {
-            "key": "featured",
-            "title": "Featured products",
-            "items": await catalogue.shelf(section="featured", limit=6),
-        },
-    ]
+    # Homepage picks. Each one is a real shelf; when a shelf has no qualifying products yet
+    # (no featured flags, no discounts, no orders) we fall back to real visible products in
+    # catalogue order, so the page never invents products, prices or discounts.
+    visible = _visible(products)
+    featured = await catalogue.shelf(section="featured", limit=8)
+    best = await catalogue.shelf(section="best", limit=8)
+    on_offer = await catalogue.shelf(section="offers", limit=3)
+    featured_picks = featured or best or visible[:8]
+    bakery_picks = [p for p in products if p["cat"] == "Bakery"][:4]
+    drinks_picks = [p for p in products if p["cat"] == "Drinks & Dairy"][:4]
+    grocery_picks = [p for p in products if p["cat"] == "Foodstuff"][:4]
+    bulk_picks = [
+        p
+        for p in products
+        if len(p.get("options") or []) > 1
+        and p["id"] not in {o["id"] for o in on_offer}
+        and p["cat"] in ("Drinks & Dairy", "Foodstuff")
+    ][:3]
     return _render(
         request,
         "index.html",
-        categories=["All", *await catalogue.categories()],
-        active="All",
+        categories=["All", *all_cats],
+        active=cat,
+        active_sub=sub,
+        q=q,
+        departments=await departments(),
+        featured_picks=featured_picks,
+        bakery_picks=bakery_picks,
+        drinks_picks=drinks_picks,
+        grocery_picks=grocery_picks,
+        bulk_picks=bulk_picks,
+        offer_picks=on_offer,
         category_cards=cards,
         ratings=await rating_map(),
         testimonials=await _testimonials(),
         product_total=len(products),
         hero_picks=hero_picks,
-        shelves=shelves,
         discount=catalogue.discount_percent,
         delivery_fee=await catalogue.delivery_fee(),
         free_delivery_up_to=config.FREE_DELIVERY_UP_TO,
@@ -252,6 +298,10 @@ async def account_page(request: Request):
             await db.get_setting("whatsapp", "") or config.WHATSAPP_NUMBER,
             "Hello! I have a question about my order.",
         ),
+        departments=await departments(),
+        product_total=len(await catalogue.all_products()),
+        free_delivery_up_to=config.FREE_DELIVERY_UP_TO,
+        bank=await catalogue.bank_details(),
     )
 
 
@@ -295,6 +345,9 @@ async def product_page(request: Request, product_id: str):
         whatsapp=whatsapp_link(
             config.WHATSAPP_NUMBER, f"Hello! I have a question about {p['name']}."
         ),
+        departments=await departments(),
+        product_total=len(await catalogue.all_products()),
+        active=p["cat"],
     )
 
 
