@@ -79,7 +79,6 @@ async def _testimonials() -> list[dict]:
     return [{**public(r), "product": names.get(r["productId"], "")} for r in rows]
 
 
-
 async def departments() -> list[dict]:
     """Departments and their real sub-types, with counts, straight from the catalogue.
 
@@ -103,9 +102,7 @@ async def departments() -> list[dict]:
             {
                 "name": name,
                 "count": row["count"],
-                "subs": [
-                    {"name": k, "count": v} for k, v in sorted(row["subs"].items())
-                ],
+                "subs": [{"name": k, "count": v} for k, v in sorted(row["subs"].items())],
             }
         )
     return out
@@ -114,7 +111,9 @@ async def departments() -> list[dict]:
 def _visible(products: list[dict]) -> list[dict]:
     """Products a shopper can actually see: active and not sold out."""
     return [
-        p for p in products if p.get("active", True) and (p.get("stock") is None or p.get("stock") > 0)
+        p
+        for p in products
+        if p.get("active", True) and (p.get("stock") is None or p.get("stock") > 0)
     ]
 
 

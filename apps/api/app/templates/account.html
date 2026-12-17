@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}My account — Okwui&#39;s Grocery Store (OGS){% endblock %}
 {% block body %}
-<header>
-  <div class="topbar">
-    <a class="logo" href="/" aria-label="Okwui&#39;s Grocery Store (OGS) home"><span class="logo-full">Okwui&#39;s Grocery Store </span><span class="logo-abbr">OGS</span></a>
-    <div class="topbar-spacer"></div>
-    <a class="icon-btn" href="/">🛍 Continue shopping</a>
-    <button class="icon-btn" id="acctLogout" type="button">⎋ Sign out</button>
+<header class="ogs-head">
+  <div class="wrap ogs-head-main">
+    <a class="ogs-brand" href="/"><span class="ogs-brand-mark" aria-hidden="true">O</span><span><span class="ogs-brand-name">Okwui&#39;s</span><span class="ogs-brand-sub">Grocery Store</span></span></a>
+    <div class="ogs-actions" style="margin-left:auto">
+      <a class="icon-btn" href="/">Continue shopping</a>
+      <button class="icon-btn" id="acctLogout" type="button">Sign out</button>
+    </div>
   </div>
 </header>
 <main class="wrap acct" id="catalog" data-areas='{{ areas|tojson|forceescape }}'>

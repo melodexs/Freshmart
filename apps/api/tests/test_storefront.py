@@ -105,7 +105,11 @@ def test_the_home_page_shelves_show_real_products_only(client):
     assert "Popular right now" in h and "Special offers" in h and "Bread, fresh from the shelf" in h
     assert "Cold drinks, clear choices" in h
     real = {p["id"] for p in run(catalogue.all_products())}
-    shelf_cards = set(cards(h.split('id="featured"')[1].split('id="offers"')[0])) if 'id="featured"' in h else set()
+    shelf_cards = (
+        set(cards(h.split('id="featured"')[1].split('id="offers"')[0]))
+        if 'id="featured"' in h
+        else set()
+    )
     assert shelf_cards and shelf_cards <= real, "featured cards must be real catalogue products"
     # No invented social proof or fake urgency anywhere on the page.
     low = h.lower()
