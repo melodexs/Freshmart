@@ -150,7 +150,7 @@ def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
     add_product(packImages={"Bottle": "", "Can": ""})
     expected = {
         "p13": {
-            "Plastic": "/static/products/p13-plastic.webp",
+            "Plastic": "",
             "Bottle": "",
             "Can": "/static/products/p13-can.webp",
         },
@@ -981,7 +981,6 @@ def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client)
         "fanta-bottle.webp",
         "fanta-can.webp",
         "fanta-plastic.webp",
-        "p13-plastic.webp",
         "p26-can.webp",
         "orijin-bitters.webp",
         "sprite-plastic.webp",
@@ -1121,7 +1120,8 @@ def test_the_watermarked_and_mixed_brand_photos_are_not_used(client):
     assert not list(templating.PHOTO_DIR.glob("*maltina*")), "no Maltina picture may remain"
 
     coke = run(db.get_product("p13"))["packImages"]
-    assert coke["Plastic"] == "/static/products/p13-plastic.webp", "the replacement picture is in"
+    assert coke["Plastic"] == "", "no Plastic photograph is approved, so the product photo shows"
+    assert not (templating.PHOTO_DIR / "p13-plastic.webp").exists()
     malt = run(db.get_product("p26"))["packImages"]
     assert malt["Can"] == "/static/products/p26-can.webp", "the Amstel Malta can picture is in"
 
@@ -1287,13 +1287,11 @@ def test_amstel_malta_carries_only_its_own_brand_photograph(client):
 def test_the_new_photographs_are_in_their_own_slots(client):
     from app import db, templating
 
-    assert (
-        run(db.get_product("p13"))["packImages"]["Plastic"] == "/static/products/p13-plastic.webp"
-    )
+    assert run(db.get_product("p13"))["packImages"]["Plastic"] == ""
     assert run(db.get_product("fanta"))["packImages"]["Plastic"] == (
         "/static/products/fanta-plastic.webp"
     )
-    for name in ("p13-plastic.webp", "fanta-plastic.webp", "p26-can.webp", "orijin-bitters.webp"):
+    for name in ("fanta-plastic.webp", "p26-can.webp", "orijin-bitters.webp"):
         path = templating.PHOTO_DIR / name
         assert path.is_file(), name
         assert path.stat().st_size < 120 * 1024, f"{name} is too heavy for a phone"

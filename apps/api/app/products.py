@@ -154,8 +154,10 @@ PRODUCTS: list[dict] = [
         "name": "Coca-Cola",
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
+        # The CEO has not approved a Plastic photograph for Coca-Cola, so the slot stays empty
+        # and the product photo shows. Nothing is borrowed and nothing is invented.
         "packImages": {
-            "Plastic": "/static/products/p13-plastic.webp",
+            "Plastic": "",
             "Bottle": "",
             "Can": "/static/products/p13-can.webp",
         },
