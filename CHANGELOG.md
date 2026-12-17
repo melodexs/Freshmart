@@ -23,6 +23,11 @@
 - A size can now be saved with no price. The drink is then listed, marked coming soon, shown with
   no add-to-cart control, and refused by the order API, so a drink can be listed before its price
   is agreed without inventing one.
+- The generic Malt product is now **Amstel Malta**: same id `p26`, same ₦500, with the supplied
+  Amstel Malta can photograph in its Can slot. The Malta Guinness and Maltina pictures are gone.
+- Coca-Cola Plastic, Fanta Plastic and Orijin Bitters now use the clean photographs the CEO
+  supplied, replacing the watermarked and screenshot images. The Chivita Exotic crop was widened
+  from 72% to 80% so the whole carton is in frame.
 - Coca-Cola, Pepsi and Malt now list Plastic, Bottle and Can, and Desperados lists Bottle and Can
   only. The eight packaging photographs supplied on 16 December are in
   `apps/web/static/products/` and fill their slots; Coca-Cola bottle and both Desperados

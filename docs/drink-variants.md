@@ -56,7 +56,7 @@ rewritten.
 |---|---|---|---|
 | Coca-Cola | Plastic, Bottle, Can | Plastic | Bottle, Can |
 | Pepsi | Plastic, Bottle, Can | Plastic | Bottle, Can |
-| Malt | Plastic, Bottle, Can | Bottle | Plastic, Can |
+| Amstel Malta (`p26`) | Plastic, Bottle, Can | Bottle | Plastic, Can |
 | Desperados | Bottle, Can | Bottle, Can | none |
 | Fanta | Plastic, Bottle, Can | nothing: no price is confirmed | all three |
 | Sprite | Plastic, Bottle, Can | nothing: no price is confirmed | all three |
@@ -68,8 +68,10 @@ Hollandia Yoghurt, 5 Alive and Chivita Exotic. Orijin Bitters has no genuine pho
 drawn artwork shows. Everything else falls back
 to the product photo on purpose: Coca-Cola Bottle has no photograph yet, Desperados has none at
 all, and the Coca-Cola Plastic and the three Malt photographs were withdrawn on 17 December
-because they carried a stock watermark, a creator mark, or three different malt brands (Malta
-Guinness, Maltina, Amstel Malta) on one product. The slots stay, empty and ready.
+because they carried a stock watermark, a creator mark, or three different malt brands on one
+product. Coca-Cola Plastic now has the CEO's clean replacement. The brand question is settled:
+`p26` is **Amstel Malta**, keeps its id and its ₦500, and carries only the Amstel Malta can
+photograph; Malta Guinness and Maltina pictures are gone.
 
 ### A drink listed before its price is confirmed
 

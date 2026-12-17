@@ -155,7 +155,7 @@ PRODUCTS: list[dict] = [
         "cat": "Drinks & Dairy",
         "emoji": "🥤",
         "packImages": {
-            "Plastic": "",
+            "Plastic": "/static/products/p13-plastic.webp",
             "Bottle": "",
             "Can": "/static/products/p13-can.webp",
         },
@@ -311,13 +311,18 @@ PRODUCTS: list[dict] = [
     },
     {
         "id": "p26",
-        "name": "Malt",
+        "name": "Amstel Malta",
         "cat": "Drinks & Dairy",
         "emoji": "🍺",
-        # The three malt photographs supplied were three different brands (Malta Guinness,
-        # Maltina, Amstel Malta), so they are not used: one product cannot wear three brands.
-        # The slots stay, empty, and the product photo shows until one brand's set arrives.
-        "packImages": {"Plastic": "", "Bottle": "", "Can": ""},
+        # The brand is Amstel Malta: the CEO settled it on 17 December. Only Amstel Malta
+        # photographs are used, so the Malta Guinness and Maltina pictures are gone for good.
+        # The can has its own photograph; no bottle or plastic Amstel Malta photo exists yet, so
+        # those two slots stay empty and the product photo shows.
+        "packImages": {
+            "Plastic": "",
+            "Bottle": "",
+            "Can": "/static/products/p26-can.webp",
+        },
         "options": [
             {"label": "1 bottle", "pack": "Bottle", "price": 500},
             {"label": "6 bottles", "pack": "Bottle", "price": 2800},
@@ -333,7 +338,7 @@ PRODUCTS: list[dict] = [
         "cat": "Drinks & Dairy",
         "emoji": "🍊",
         "packImages": {
-            "Plastic": "",
+            "Plastic": "/static/products/fanta-plastic.webp",
             "Bottle": "/static/products/fanta-bottle.webp",
             "Can": "/static/products/fanta-can.webp",
         },

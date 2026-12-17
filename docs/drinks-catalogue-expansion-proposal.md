@@ -111,6 +111,16 @@ be created now and priced size by size later. The photographs above ship with th
 work the moment this branch is deployed.
 
 
+## The Malt correction — settled: Amstel Malta
+
+On 17 December the CEO settled the brand: **Amstel Malta**. `p26` is renamed from "Malt" to
+"Amstel Malta" in the branch, keeps its id and its ₦500, and its Can slot carries the supplied
+Amstel Malta can photograph. No Malta Guinness or Maltina picture or reference remains. No bottle
+or plastic Amstel Malta photograph exists yet, so those two slots stay empty and the product's own
+picture shows. Production `p26` is untouched and still says "Malt".
+
+The original analysis that led to this is kept below for the record.
+
 ## The Malt correction
 
 `p26` is a single product called **Malt** at ₦500 a bottle, and the shop has no record of which

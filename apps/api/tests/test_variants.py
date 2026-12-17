@@ -150,7 +150,7 @@ def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
     add_product(packImages={"Bottle": "", "Can": ""})
     expected = {
         "p13": {
-            "Plastic": "",
+            "Plastic": "/static/products/p13-plastic.webp",
             "Bottle": "",
             "Can": "/static/products/p13-can.webp",
         },
@@ -162,7 +162,7 @@ def test_every_approved_packaging_has_its_own_slot_and_its_photo(client):
         "p26": {
             "Plastic": "",
             "Bottle": "",
-            "Can": "",
+            "Can": "/static/products/p26-can.webp",
         },
         "desperado": {"Bottle": "", "Can": ""},
     }
@@ -980,6 +980,10 @@ def test_every_packaging_photo_shipped_with_the_shop_exists_and_is_light(client)
         "p25-can.webp",
         "fanta-bottle.webp",
         "fanta-can.webp",
+        "fanta-plastic.webp",
+        "p13-plastic.webp",
+        "p26-can.webp",
+        "orijin-bitters.webp",
         "sprite-plastic.webp",
         "sprite-bottle.webp",
         "sprite-can.webp",
@@ -1040,10 +1044,10 @@ def test_fanta_and_sprite_keep_a_slot_and_a_photo_for_every_packaging(client):
 
     fanta = run(db.get_product("fanta"))
     assert fanta["packImages"] == {
-        "Plastic": "",
+        "Plastic": "/static/products/fanta-plastic.webp",
         "Bottle": "/static/products/fanta-bottle.webp",
         "Can": "/static/products/fanta-can.webp",
-    }, "Fanta plastic waits for a photograph without a credit mark"
+    }, "Fanta plastic carries the CEO's replacement photograph"
     sprite = run(db.get_product("sprite"))
     assert sprite["packImages"] == {
         "Plastic": "/static/products/sprite-plastic.webp",
@@ -1111,13 +1115,15 @@ def test_the_watermarked_and_mixed_brand_photos_are_not_used(client):
     """The CEO asked for these to go: a stock watermark, a creator mark, three malt brands."""
     from app import db, templating
 
-    for name in ("p13-plastic.webp", "p26-bottle.webp", "p26-plastic.webp", "p26-can.webp"):
+    for name in ("p26-bottle.webp", "p26-plastic.webp"):
         assert not (templating.PHOTO_DIR / name).exists(), f"{name} should not be in the shop"
+    assert not list(templating.PHOTO_DIR.glob("*malta-guinness*"))
+    assert not list(templating.PHOTO_DIR.glob("*maltina*")), "no Maltina picture may remain"
 
     coke = run(db.get_product("p13"))["packImages"]
-    assert coke["Plastic"] == "", "Coca-Cola plastic falls back to the product photo"
+    assert coke["Plastic"] == "/static/products/p13-plastic.webp", "the replacement picture is in"
     malt = run(db.get_product("p26"))["packImages"]
-    assert malt == {"Plastic": "", "Bottle": "", "Can": ""}, "no malt brand is claimed"
+    assert malt["Can"] == "/static/products/p26-can.webp", "the Amstel Malta can picture is in"
 
     # and the pages still show a photo, the product's own
     assert 'data-base-photo="/static/products/p13.webp"' in client.get("/product/p13").text
@@ -1227,11 +1233,91 @@ def test_the_six_unconfirmed_drinks_cannot_be_bought_even_directly(client):
         assert "no longer available" in r.json()["error"]
 
 
-def test_a_drink_without_a_photograph_falls_back_to_its_artwork(client):
-    """Orijin Bitters has no genuine photograph, so nothing is invented and the drawing shows."""
+def test_orijin_bitters_uses_the_ceo_supplied_photograph(client):
+    """The Google Images screenshot is gone; the supplied bottle photograph is what shows."""
     from app import db, templating
 
     product = run(db.get_product("orijin-bitters"))
-    assert templating.photo_for(product) is None
+    assert templating.photo_for(product) == "/static/products/orijin-bitters.webp"
     page = client.get("/product/orijin-bitters").text
-    assert 'class="art"' in page or 'class="art photo"' in page
+    assert 'class="art photo"' in page
+    assert "/static/products/orijin-bitters.webp" in page
+
+
+def test_a_drink_without_a_photograph_falls_back_to_its_artwork(client):
+    """A drink with no picture at all keeps the drawn artwork rather than an invented photo."""
+    from app import db, templating
+
+    add_product()  # the production-only drink, with a photo of its own
+    product = run(db.get_product("desperado"))
+    assert templating.photo_for(product).startswith("/media/")
+    # and a product with no picture at all still draws its artwork instead of a fake photo
+    assert templating._photo_url("no-such-product") is None
+
+
+# --- The CEO's brand decision: p26 is Amstel Malta --------------------------------------------
+def test_the_malt_product_is_named_amstel_malta_with_its_price_untouched(client):
+    from app import db
+
+    malt = run(db.get_product("p26"))
+    assert malt["name"] == "Amstel Malta"
+    assert [(o["label"], o["price"]) for o in malt["options"]] == [
+        ("1 bottle", 500),
+        ("6 bottles", 2800),
+        ("12 bottles", 5500),
+        ("24 bottles", 10800),
+    ], "the confirmed prices must not move"
+    assert malt["id"] == "p26", "the id stays put so no order or link breaks"
+
+
+def test_amstel_malta_carries_only_its_own_brand_photograph(client):
+    from app import db, templating
+
+    malt = run(db.get_product("p26"))
+    assert malt["packImages"]["Can"] == "/static/products/p26-can.webp"
+    # no other brand's picture is attached anywhere on the product
+    assert malt["packImages"]["Bottle"] == "" and malt["packImages"]["Plastic"] == ""
+    assert not list(templating.PHOTO_DIR.glob("*malta-guinness*"))
+    assert not list(templating.PHOTO_DIR.glob("*maltina*"))
+    page = client.get("/product/p26").text
+    assert "Amstel Malta" in page
+    assert "Malta Guinness" not in page and "Maltina" not in page
+
+
+def test_the_new_photographs_are_in_their_own_slots(client):
+    from app import db, templating
+
+    assert (
+        run(db.get_product("p13"))["packImages"]["Plastic"] == "/static/products/p13-plastic.webp"
+    )
+    assert run(db.get_product("fanta"))["packImages"]["Plastic"] == (
+        "/static/products/fanta-plastic.webp"
+    )
+    for name in ("p13-plastic.webp", "fanta-plastic.webp", "p26-can.webp", "orijin-bitters.webp"):
+        path = templating.PHOTO_DIR / name
+        assert path.is_file(), name
+        assert path.stat().st_size < 120 * 1024, f"{name} is too heavy for a phone"
+
+
+def test_the_chivita_photograph_shows_the_whole_carton(client):
+    """The crop must stop below the cartons, not through them, so no product is cut off."""
+    pytest.importorskip("PIL", reason="Pillow is only needed for this check")
+    from PIL import Image
+
+    from app import templating
+
+    im = Image.open(templating.PHOTO_DIR / "chivita-exotic.webp").convert("RGB")
+    w, h = im.size
+
+    def carton_fraction(y):
+        hits = 0
+        for x in range(0, w, 3):
+            r, g, b = im.getpixel((x, y))
+            if r > 150 and g > 130 and b < 130 and r - b > 50:
+                hits += 1
+        return hits / (w // 3)
+
+    bottom = [carton_fraction(y) for y in range(h - 8, h)]
+    assert max(bottom) < 0.25, (
+        "the bottom edge is still full of carton colour, so the crop cuts the cartons"
+    )
