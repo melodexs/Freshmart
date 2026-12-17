@@ -19,6 +19,7 @@ import {
 } from "./checkout";
 import { showPaymentPanel, stopPaymentPanel } from "./transfer";
 import { $, $maybe, clear, h, hide, money, show } from "./dom";
+import { initNav } from "./nav";
 import type { MonnifyPayment, PlacedOrder } from "./types";
 
 /** Entry point. The server renders the pages (Jinja + HTMX); this file only
@@ -280,6 +281,7 @@ function initBackToTop(): void {
 }
 
 function init(): void {
+  initNav();
   const cfg = $maybe("app-config")?.textContent;
   if (cfg) {
     const parsed = JSON.parse(cfg) as {
