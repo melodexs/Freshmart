@@ -366,3 +366,84 @@ def test_the_committed_bundle_has_cart_quantity_controls(client):
     assert "line-qty" in js, "the cart drawer builds a quantity control per line"
     assert "Increase" in js and "Decrease" in js
     assert "pdpQtyInput" in js, "adding from the product page reads the chosen quantity"
+
+
+def _one_in(cat):
+    """A real product from a real category, so the test does not depend on a hardcoded id."""
+    from app import catalogue
+
+    return next(p for p in run(catalogue.all_products()) if p["cat"] == cat)
+
+
+def _homepage_shows(html, pid):
+    """True when the homepage carries a card or a link for that product."""
+    return f'data-product-id="{pid}"' in html or f'href="/product/{pid}"' in html
+
+
+def _assert_shelf_skips(cat, client, monkeypatch, section, label):
+    from app import catalogue
+
+    real = run(catalogue.all_products())
+    target = next(p for p in real if p["cat"] == cat)
+    hidden = {**target, "active": False}
+
+    async def all_products(include_inactive: bool = False):
+        return [hidden if p["id"] == target["id"] else p for p in real]
+
+    monkeypatch.setattr(catalogue, "all_products", all_products)
+    h = client.get("/").text
+    assert not _homepage_shows(h, target["id"]), f"an inactive {label} must leave the homepage"
+    # The shelf is not emptied: its other real products still fill it.
+    others = [q for q in real if q["cat"] == cat and q["id"] != target["id"]]
+    if others:
+        assert f'id="{section}"' in h
+        assert any(_homepage_shows(h, q["id"]) for q in others)
+
+
+def test_an_inactive_bakery_product_never_reaches_the_homepage(client, monkeypatch):
+    """The route must filter inactive products itself, not rely on the store to do it."""
+    _assert_shelf_skips("Bakery", client, monkeypatch, "bakery", "bakery product")
+
+
+def test_an_inactive_drinks_product_never_reaches_the_homepage(client, monkeypatch):
+    _assert_shelf_skips("Drinks & Dairy", client, monkeypatch, "drinks", "drink")
+
+
+def test_an_inactive_foodstuff_product_never_reaches_the_homepage(client, monkeypatch):
+    _assert_shelf_skips("Foodstuff", client, monkeypatch, "groceries", "grocery")
+
+
+def test_an_inactive_product_page_is_a_404_so_no_homepage_card_can_link_to_it(client):
+    """The real, end-to-end version: hide a product for real and the homepage loses it while its
+    page answers 404."""
+    for cat in ("Bakery", "Drinks & Dairy", "Foodstuff"):
+        p = _one_in(cat)
+        assert _homepage_shows(client.get("/").text, p["id"]), f"{p['name']} starts on the homepage"
+        edit(p["id"], active=False)
+        assert not _homepage_shows(client.get("/").text, p["id"])
+        assert client.get(f"/product/{p['id']}").status_code == 404
+
+
+def test_bulk_and_hero_picks_follow_the_same_visibility_rule(client):
+    """Bulk sizes and the hero cluster use the same rule as every other homepage shelf: only
+    products a shopper can buy. The catalogue grid keeps its own policy, where a sold-out item
+    stays listed and marked out of stock."""
+    from app import catalogue
+
+    visible = [p for p in run(catalogue.all_products()) if p.get("active", True)]
+    multi = [p for p in visible if len(p.get("options") or []) > 1]
+    assert len(multi) >= 2, "the catalogue needs two multi-size products for this test"
+    hidden, sold_out = multi[0], multi[1]
+    edit(hidden["id"], active=False)
+    edit(sold_out["id"], stock=0)
+
+    h = client.get("/").text
+    for p in (hidden, sold_out):
+        assert not _homepage_shows(h, p["id"]), f"{p['name']} must not be promoted on the homepage"
+        hero = h.split('class="hero-stage"')[1].split("</section>")[0]
+        assert f'/product/{p["id"]}"' not in hero, "the hero cluster must not link to it either"
+
+    grid = client.get("/ui/products?cat=All").text
+    assert f'data-product-id="{sold_out["id"]}"' in grid, "sold out stays browsable in the grid"
+    assert "Out of stock" in grid
+    assert f'data-product-id="{hidden["id"]}"' not in grid, "an inactive product leaves the grid"

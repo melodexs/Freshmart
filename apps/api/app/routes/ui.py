@@ -129,28 +129,37 @@ async def home(request: Request, cat: str = "All", sub: str = "", q: str = ""):
     cards = [
         {"name": n, "count": c, "emoji": CATEGORY_EMOJI.get(n, "🛒")} for n, c in counts.items()
     ]
+    # Homepage merchandising only ever shows what a shopper can see and buy right now. `_visible`
+    # is the one rule for that: inactive products are gone, and so are sold-out ones, because a
+    # promotional shelf must not advertise something the customer cannot order. The catalogue
+    # grid keeps its own, older policy: sold-out items stay listed, marked out of stock.
+    visible = _visible(products)
+    buyable = {p["id"] for p in visible}
+
     # Real product photos for the hero: one per category first, so the cluster shows range.
     picks, seen = [], set()
-    for pr in products:
+    for pr in visible:
         photo = photo_for(pr)
-        if photo and pr["cat"] not in seen and pr.get("stock", 1) != 0:
+        if photo and pr["cat"] not in seen:
             seen.add(pr["cat"])
             picks.append({"id": pr["id"], "name": pr["name"], "photo": photo})
     hero_picks = picks[:4]
     # Homepage picks. Each one is a real shelf; when a shelf has no qualifying products yet
     # (no featured flags, no discounts, no orders) we fall back to real visible products in
     # catalogue order, so the page never invents products, prices or discounts.
-    visible = _visible(products)
-    featured = await catalogue.shelf(section="featured", limit=8)
-    best = await catalogue.shelf(section="best", limit=8)
-    on_offer = await catalogue.shelf(section="offers", limit=3)
+    # catalogue.shelf() keeps sold-out products (it only sorts them last), so every shelf is
+    # narrowed through `visible` as well: a homepage card must never lead to a product the
+    # shopper cannot order. Catalogue order is preserved because `visible` follows it.
+    featured = [p for p in await catalogue.shelf(section="featured", limit=8) if p["id"] in buyable]
+    best = [p for p in await catalogue.shelf(section="best", limit=8) if p["id"] in buyable]
+    on_offer = [p for p in await catalogue.shelf(section="offers", limit=3) if p["id"] in buyable]
     featured_picks = featured or best or visible[:8]
-    bakery_picks = [p for p in products if p["cat"] == "Bakery"][:4]
-    drinks_picks = [p for p in products if p["cat"] == "Drinks & Dairy"][:4]
-    grocery_picks = [p for p in products if p["cat"] == "Foodstuff"][:4]
+    bakery_picks = [p for p in visible if p["cat"] == "Bakery"][:4]
+    drinks_picks = [p for p in visible if p["cat"] == "Drinks & Dairy"][:4]
+    grocery_picks = [p for p in visible if p["cat"] == "Foodstuff"][:4]
     bulk_picks = [
         p
-        for p in products
+        for p in visible
         if len(p.get("options") or []) > 1
         and p["id"] not in {o["id"] for o in on_offer}
         and p["cat"] in ("Drinks & Dairy", "Foodstuff")
