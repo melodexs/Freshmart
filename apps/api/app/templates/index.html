@@ -1,147 +1,265 @@
 {% extends "base.html" %}
-{% from "partials/icons.html" import icon %}
 {% block body %}
-<header>
-  <div class="topbar">
-    <a class="logo" href="/" aria-label="Okwui&#39;s Grocery Store (OGS) home"><span class="logo-full">Okwui&#39;s Grocery Store </span><span class="logo-abbr">OGS</span></a>
-    <nav class="mainnav" aria-label="Main">
-      <a href="/#catalog">Shop</a>
-      <a href="/#categories">Categories</a>
-      <a href="/#catalog">Offers</a>
-      <a href="/#about">About</a>
-      <a href="/#contact">Contact</a>
-    </nav>
-    <div class="topbar-spacer"></div>
-    <div id="account-area" class="account-area">{% include "partials/account.html" %}</div>
-    <button class="icon-btn" id="ordersBtn" type="button" hx-get="/ui/orders" hx-target="#ordersList" hx-swap="innerHTML" data-open-modal="ordersOverlay">{{ icon("box") }}<span>Orders</span></button>
-    <button class="icon-btn" id="trackBtn" type="button" hx-get="/ui/track" hx-target="#trackBody" hx-swap="innerHTML" data-open-modal="trackOverlay">{{ icon("search") }}<span>Track</span></button>
-    <button class="icon-btn" id="cartBtn" type="button">{{ icon("cart") }}<span>Cart</span> <span class="cart-count" id="cartCount">0</span></button>
-  </div>
-  <div class="search-row"><div class="wrap"><div class="search" id="filters">
-    <input id="searchInput" name="q" type="search" placeholder="Search rice, noodles, drinks..." autocomplete="off" aria-label="Search products"
-           hx-get="/ui/products" hx-trigger="input changed delay:200ms, search" hx-target="#catalog" hx-include="#filters">
-    <input type="hidden" id="activeCat" name="cat" value="All">
-    <details class="more-filters">
-      <summary>Sort &amp; filter</summary>
-      <div class="more-filters-body">
-    <select id="sortSelect" name="sort" class="sort-select" aria-label="Sort products" hx-get="/ui/products" hx-trigger="change" hx-target="#catalog" hx-include="#filters">
-      <option value="default">Sort: Featured</option>
-      <option value="popular">Most popular</option>
-      <option value="price-asc">Price: low to high</option>
-      <option value="price-desc">Price: high to low</option>
-      <option value="name">Name: A to Z</option>
-    </select>
-    <div class="price-filter" aria-label="Price range">
-      <input id="minPrice" name="min" type="number" inputmode="numeric" min="0" placeholder="Min ₦" aria-label="Minimum price" hx-get="/ui/products" hx-trigger="change, keyup changed delay:400ms" hx-target="#catalog" hx-include="#filters">
-      <input id="maxPrice" name="max" type="number" inputmode="numeric" min="0" placeholder="Max ₦" aria-label="Maximum price" hx-get="/ui/products" hx-trigger="change, keyup changed delay:400ms" hx-target="#catalog" hx-include="#filters">
-    </div>
-    <button type="button" class="chip" id="favFilter" aria-pressed="false" hx-get="/ui/products" hx-vals='{"favs":"1"}' hx-target="#catalog" hx-include="#filters">{{ icon("heart") }}<span>Favourites</span></button>
-      </div>
-    </details>
-  </div></div></div>
-</header>
+{% set catalog_page = true %}
+{% include "partials/site_header.html" %}
 
-<div class="hero" id="top">
-  <div class="hero-bg" role="img" aria-label="Shelves packed with groceries inside a neighbourhood provision store"></div>
-  <div class="hero-glow" aria-hidden="true"></div>
-  <div class="wrap hero-flex">
-    <div class="hero-text">
-      <div class="pill"><span class="pill-dot" aria-hidden="true"></span>Delivering across Otukpo, Benue State</div>
-      <h1>Everything <em>fresh.</em> <span class="h1-line2">Everything you need.</span></h1>
-      <p class="hero-lead">Shop your everyday groceries, fresh foodstuff and household essentials from Okwui&#39;s Grocery Store. Quality products delivered conveniently to your doorstep.</p>
-      <div class="hero-cta"><a class="btn-primary hero-btn" href="#catalog">Shop now <span aria-hidden="true">→</span></a><a class="btn-ghost hero-btn light" href="#categories">Explore categories</a></div>
-      <ul class="hero-facts" aria-label="Store facts">
+<section class="ogs-hero" id="top">
+  <div class="wrap">
+    <div>
+      <div class="ogs-eyebrow">Okwui&#39;s Grocery Store</div>
+      <h1>Shop Smart.<br><em>Live Better.</em></h1>
+      <p class="ogs-hero-lead">Groceries, drinks, household goods and bakery favourites from one store you can rely on. Quality products delivered conveniently to your doorstep: choose the size that suits you, pay on delivery{% if bank.ready %} or by bank transfer{% endif %}, and we bring it to your door.</p>
+      <div class="ogs-hero-cta">
+        <a class="btn-primary" href="#catalog">Start shopping <span aria-hidden="true">→</span></a>
+        <a class="btn-ghost" href="#bakery">See the bakery</a>
+      </div>
+      <ul class="ogs-hero-facts" aria-label="Store facts">
         <li><strong data-count="{{ product_total }}">{{ product_total }}</strong><span>Products</span></li>
         <li><strong data-count="{{ category_cards|length }}">{{ category_cards|length }}</strong><span>Categories</span></li>
         <li><strong>Free</strong><span>Delivery up to {{ free_delivery_up_to|naira }}</span></li>
       </ul>
     </div>
-    <div class="hero-stage" aria-hidden="true">
+    <div class="hero-stage">
       {% for p in hero_picks %}
-      <div class="float-card fc{{ loop.index }}"><img src="{{ p.photo }}" alt="" width="220" height="220" decoding="async"{% if loop.index > 1 %} loading="lazy"{% endif %}></div>
+      <a class="ogs-hero-tile" href="/product/{{ p.id }}" aria-label="Shop {{ p.name }}">
+        <img src="{{ p.photo }}" alt="{{ p.name }}" width="320" height="320" decoding="async"{% if loop.index > 1 %} loading="lazy"{% endif %}>
+      </a>
       {% endfor %}
-      <div class="hero-badge"><span>Pay on</span><strong>Delivery</strong></div>
+      <div class="ogs-hero-badge"><b>Pay on Delivery</b>{% if bank.ready %}or bank transfer at checkout{% else %}pay when your order arrives{% endif %}</div>
     </div>
   </div>
-  <a class="scroll-cue" href="#categories" aria-label="Scroll to categories"><span></span></a>
-</div>
-
-<div class="marquee" aria-hidden="true"><div class="marquee-track">
-  {% for i in range(2) %}<span>Fresh groceries</span><i></i><span>Delivered in Otukpo</span><i></i><span>Pay on delivery</span><i></i><span>Track every order</span><i></i><span>Friendly support</span><i></i>{% endfor %}
-</div></div>
-
-<section class="wrap info-strip reveal" aria-label="How ordering works">
-  <div class="info-item"><strong>🚚 Delivery in Otukpo</strong><span>Free delivery on goods up to {{ free_delivery_up_to|naira }}. Your area's configured delivery fee applies above that amount.</span></div>
-  <div class="info-item"><strong>💳 Pay your way</strong><span>Pay on delivery{% if bank.ready %}, or pay ahead by bank transfer{% endif %}.</span></div>
-  <div class="info-item"><strong>📦 Track every order</strong><span>Use the Track button with your reference and phone number.</span></div>
 </section>
 
-<section class="wrap reveal" id="categories" aria-labelledby="catTitle">
-  <div class="section-title"><h2 id="catTitle">Shop by category</h2></div>
-  <div class="cat-cards">
-    {% for c in category_cards %}
-    <button type="button" class="cat-card" hx-get="/ui/products" hx-vals='{"cat": {{ c.name|tojson|forceescape }}}' hx-target="#catalog" data-scroll="#catalog">
-      <span class="cat-ico" aria-hidden="true">{{ c.emoji }}</span><strong>{{ c.name }}</strong><small>{{ c.count }} product{{ "" if c.count == 1 else "s" }}</small>
-    </button>
-    {% endfor %}
+
+<section class="ogs-section tight" aria-labelledby="howTitle">
+  <div class="wrap">
+    <div class="section-title"><div><div class="ogs-eyebrow">How ordering works</div><h2 id="howTitle">Three steps, no surprises</h2></div></div>
+    <div class="trust-grid">
+      <div><strong>Delivery across {{ areas|map(attribute="name")|join(", ") if areas else "Otukpo" }}</strong><span>Free delivery on goods up to {{ free_delivery_up_to|naira }}. Above that, your area&#39;s configured fee applies.</span></div>
+      <div><strong>Pay your way</strong><span>Pay on Delivery{% if bank.ready %}, or pay ahead by PalmPay bank transfer and we pack once payment is confirmed{% endif %}.</span></div>
+      <div><strong>Track every order</strong><span>Use Track with your reference and phone number to see where your order is.</span></div>
+      <div><strong>Talk to us</strong><span>Questions before or after ordering? Reach the store by phone or WhatsApp.</span></div>
+    </div>
   </div>
 </section>
 
-{% if whatsapp %}
-<a class="whatsapp-fab" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer"
-   aria-label="Chat with us on WhatsApp">💬 <span>Chat on WhatsApp</span></a>
+<section class="ogs-section" id="categories" aria-labelledby="catTitle">
+  <div class="wrap">
+    <div class="section-title">
+      <div><div class="ogs-eyebrow">Shop by department</div><h2 id="catTitle">Everything in one aisle</h2></div>
+      <a class="ogs-more" href="#catalog">All {{ product_total }} products →</a>
+    </div>
+    <div class="cat-cards">
+      {% for c in category_cards %}
+      <button type="button" class="cat-card" hx-get="/ui/products" hx-vals='{"cat": {{ c.name|tojson|forceescape }}}' hx-target="#catalog" data-scroll="#catalog">
+        <span class="cat-ico" aria-hidden="true">{{ c.emoji }}</span><strong>{{ c.name }}</strong><small>{{ c.count }} product{{ "" if c.count == 1 else "s" }}</small>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if featured_picks %}
+<section class="ogs-section tint" id="featured" aria-labelledby="featTitle">
+  <div class="wrap">
+    <div class="section-title">
+      <div><div class="ogs-eyebrow">Featured this week</div><h2 id="featTitle">Popular right now</h2>
+        <p>Real products and prices from the live catalogue, in one consistent card design.</p></div>
+      <a class="ogs-more" href="#catalog">Shop all →</a>
+    </div>
+    <div class="ogs-shelf-grid">
+      {% for p in featured_picks %}{% include "partials/product_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
 {% endif %}
 
-<main class="wrap" id="catalog" hx-get="/ui/products" hx-trigger="load" hx-swap="innerHTML">
-  <div class="empty-note">Loading products…</div>
-</main>
+{% if offer_picks or bulk_picks %}
+<section class="ogs-section" id="offers" aria-labelledby="offTitle">
+  <div class="wrap">
+    <div class="section-title">
+      <div><div class="ogs-eyebrow">Better value</div><h2 id="offTitle">Special offers &amp; bulk sizes</h2>
+        <p>Only genuine reductions appear here. Bulk sizes show the real multi-pack prices already in the store.</p></div>
+      <a class="ogs-more" href="#catalog">See all sizes →</a>
+    </div>
+    <div class="ogs-offer-band">
+      {% for p in offer_picks %}
+      {% set head = p|head_price %}
+      <a class="ogs-offer" href="/product/{{ p.id }}">
+        <div class="ogs-offer-media">{% if p|photo_for %}<img src="{{ p|photo_for }}" alt="{{ p.name }}" loading="lazy" decoding="async">{% endif %}</div>
+        <div class="ogs-offer-body">
+          <span class="ogs-offer-tag">Offer</span><h3>{{ p.name }}</h3>
+          <div class="pack">{{ head.label }}</div>
+          <div class="price">{{ head.price|naira }}</div>
+          {% if p.comparePrices and p.comparePrices[0] %}<div class="pack">was {{ p.comparePrices[0]|naira }}</div>{% endif %}
+        </div>
+      </a>
+      {% endfor %}
+      {% for p in bulk_picks %}
+      {% set head = p|head_price %}
+      {% set bulk = p.options[1] if p.options|length > 1 else None %}
+      {% if bulk %}
+      <a class="ogs-offer" href="/product/{{ p.id }}">
+        <div class="ogs-offer-media">{% if p|photo_for %}<img src="{{ p|photo_for }}" alt="{{ p.name }}" loading="lazy" decoding="async">{% endif %}</div>
+        <div class="ogs-offer-body">
+          <span class="ogs-offer-tag">Bulk</span><h3>{{ p.name }}</h3>
+          <div class="pack">{{ bulk.label }}</div>
+          <div class="price">{{ bulk.price|naira if bulk.price else "Ask in store" }}</div>
+          <div class="pack">{{ head.label }} · {{ head.price|naira }}</div>
+        </div>
+      </a>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
 
-<button id="cartFab" class="cart-fab" aria-label="Open cart">🛒<span class="fab-count" id="fabCartCount">0</span></button>
+{% if bakery_picks %}
+<section class="ogs-section tint" id="bakery" aria-labelledby="bakeryTitle">
+  <div class="wrap">
+    <div class="section-title">
+      <div><div class="ogs-eyebrow">From the bakery aisle</div><h2 id="bakeryTitle">Bread, fresh from the shelf</h2>
+        <p>Every bakery line in the store today, with its real price.</p></div>
+      <a class="ogs-more" href="#catalog">All bakery →</a>
+    </div>
+    <div class="ogs-shelf-grid">
+      {% for p in bakery_picks %}{% include "partials/product_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
 
-<section class="wrap trust reveal" aria-labelledby="trustTitle">
-  <div class="section-title"><h2 id="trustTitle">Why shop with OGS</h2></div>
-  <div class="trust-grid">
-    <div><strong>🥬 Quality groceries</strong><span>Staples, produce, drinks and household basics, picked for everyday cooking.</span></div>
-    <div><strong>🛒 Convenient shopping</strong><span>Browse, search and order from your phone in a few taps.</span></div>
-    <div><strong>🔒 Safe payment</strong><span>Pay on delivery, or by bank transfer. We never ask for your card details.</span></div>
-    <div><strong>🚚 Reliable delivery</strong><span>Delivered to your door across Otukpo, and you can track every order.</span></div>
-    <div><strong>💬 Friendly support</strong><span>Talk to us by phone or WhatsApp whenever you need help.</span></div>
+{% if drinks_picks %}
+<section class="ogs-section dark" id="drinks" aria-labelledby="drinksTitle">
+  <div class="wrap">
+    <div class="section-title">
+      <div><div class="ogs-eyebrow">Drinks &amp; beverages</div><h2 id="drinksTitle">Cold drinks, clear choices</h2>
+        <p>Each drink shows the sizes the store actually sells today, with real prices.</p></div>
+      <a class="ogs-more" href="#catalog">All drinks →</a>
+    </div>
+    <div class="ogs-shelf-grid">
+      {% for p in drinks_picks %}{% include "partials/product_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if grocery_picks %}
+<section class="ogs-section" id="groceries" aria-labelledby="grocTitle">
+  <div class="wrap">
+    <div class="section-title">
+      <div><div class="ogs-eyebrow">The pantry</div><h2 id="grocTitle">Popular groceries</h2>
+        <p>Rice, garri, beans, oils and the everyday staples customers come back for.</p></div>
+      <a class="ogs-more" href="#catalog">All groceries →</a>
+    </div>
+    <div class="ogs-shelf-grid">
+      {% for p in grocery_picks %}{% include "partials/product_card.html" %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="ogs-section tint" id="about" aria-labelledby="trustTitle">
+  <div class="wrap">
+    <div class="section-title"><div><div class="ogs-eyebrow">Why shop with us</div><h2 id="trustTitle">Delivery you can plan around</h2></div></div>
+    <div class="trust-grid">
+      <div><strong>Delivery across {{ areas|map(attribute="name")|join(", ") if areas else "Otukpo" }}</strong><span>Free delivery on goods up to {{ free_delivery_up_to|naira }}. Above that, your area&#39;s fee applies and you see the exact figure before you order.</span></div>
+      <div><strong>Pay on Delivery</strong><span>Pay the rider when your order arrives{% if bank.ready %}, or settle ahead by PalmPay bank transfer and our team confirms it{% endif %}.</span></div>
+      <div><strong>Track every order</strong><span>Use Track with your reference and phone number to see exactly where your order is.</span></div>
+      <div><strong>Your account, your history</strong><span>Sign in to see past orders, keep your addresses and reorder favourites.</span></div>
+    </div>
   </div>
 </section>
 
 {% if testimonials %}
-<section class="wrap testimonials reveal" aria-labelledby="tmTitle">
-  <div class="section-title"><h2 id="tmTitle">What our customers say</h2><span class="muted">Reviews from customers who received their order</span></div>
-  <div class="tm-grid">
-    {% for r in testimonials %}<figure class="tm"><div class="stars sm" aria-label="{{ r.rating }} out of 5"><i class="on">{{ '★' * r.rating }}</i><i>{{ '★' * (5 - r.rating) }}</i></div>
-      <blockquote>{{ r.body }}</blockquote>
-      <figcaption><strong>{{ r.name }}</strong> on <a href="/product/{{ r.productId }}#reviews">{{ r.product }}</a></figcaption></figure>{% endfor %}
+<section class="ogs-section" aria-labelledby="tmTitle">
+  <div class="wrap">
+    <div class="section-title"><div><div class="ogs-eyebrow">Real reviews</div><h2 id="tmTitle">What our customers say</h2>
+      <p>Only from customers who received their order.</p></div></div>
+    <div class="ogs-shelf-grid">
+      {% for r in testimonials %}
+      <figure class="tm">
+        <div class="stars sm" aria-label="{{ r.rating }} out of 5">{% for i in range(1,6) %}<i class="{{ 'on' if i <= r.rating else '' }}">★</i>{% endfor %}</div>
+        <blockquote>{{ r.body }}</blockquote>
+        <figcaption><strong>{{ r.name }}</strong> on <a href="/product/{{ r.productId }}#reviews">{{ r.product }}</a></figcaption>
+      </figure>
+      {% endfor %}
+    </div>
   </div>
 </section>
 {% endif %}
 
-<section class="wrap faq reveal" id="about" aria-labelledby="faqTitle">
-  <div class="section-title"><h2 id="faqTitle">Questions, answered</h2></div>
-  <details><summary>Where do you deliver?</summary><p>We deliver in {{ areas|map(attribute="name")|join(", ") }}. Delivery is free while your goods come to &#8358;{{ "{:,}".format(free_delivery_up_to) }} or less; above that, your area's fee applies. You see the exact figure before you place an order.</p></details>
-  <details><summary>How can I pay?</summary><p>Pay the rider when your order arrives{% if bank.ready %}, or pay ahead by bank transfer. A pay-ahead order is packed once we confirm your payment{% endif %}. We never ask for card details on this site.</p></details>
-  <details><summary>How do I track my order?</summary><p>Tap Track, then enter your order reference and the phone number you used. You will see where your order is.</p></details>
-  <details><summary>Can I cancel an order?</summary><p>Yes, from My Orders, until it leaves the store.</p></details>
-  <details><summary>What if an item is out of stock?</summary><p>It is marked out of stock and cannot be added to your cart. Items with low stock show how many are left.</p></details>
-</section>
+<div class="wrap">
+  <div class="ogs-catalog">
+    {% include "partials/departments.html" %}
+    <div class="ogs-catalog-main">
+      <form class="ogs-mobile-filters" id="mFilters" role="search" action="/" method="get"
+            hx-get="/ui/products" hx-target="#catalog" hx-include="#mFilters"
+            hx-vals='{"cat": {{ active|tojson|forceescape }}, "sub": {{ active_sub|default("")|tojson|forceescape }}}'
+            hx-trigger="input changed delay:300ms from:#mSearch, search from:#mSearch, change from:#mSort, change from:#mMin, keyup changed delay:500ms from:#mMax">
+        <div class="ogs-mobile-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="mSearch" name="q" type="search" placeholder="Search the whole shop…" aria-label="Search products" value="{{ q|default('') }}" autocomplete="off">
+        </div>
+        <div class="ogs-mobile-filters-row">
+          <select id="mSort" name="sort" aria-label="Sort products">
+            <option value="default">Featured</option>
+            <option value="popular">Most popular</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="name">Name: A to Z</option>
+          </select>
+          <input id="mMin" name="min" type="number" inputmode="numeric" min="0" placeholder="Min ₦" aria-label="Minimum price">
+          <input id="mMax" name="max" type="number" inputmode="numeric" min="0" placeholder="Max ₦" aria-label="Maximum price">
+          <button type="button" class="chip" id="mFav" aria-pressed="false"
+                  hx-get="/ui/products" hx-vals='{"favs":"1"}' hx-target="#catalog" hx-include="#mFilters">♡ Favourites</button>
+        </div>
+      </form>
+      <div class="ogs-toolbar">
+        <div class="count"><span>{{ product_total }} items</span> · <span class="muted">prices in Nigerian Naira</span></div>
+        <div><a class="ogs-more" href="#top">Back to top ↑</a></div>
+      </div>
+      <main id="catalog" hx-get="/ui/products" hx-trigger="load"
+            hx-vals='{"cat": {{ active|tojson|forceescape }}, "sub": {{ active_sub|default("")|tojson|forceescape }}, "q": {{ q|default("")|tojson|forceescape }}}'
+            hx-swap="innerHTML">
+        <div class="empty-note">Loading products…</div>
+      </main>
+    </div>
+  </div>
+</div>
 
-<section class="wrap contact" id="contact" aria-labelledby="contactTitle">
-  <div class="section-title"><h2 id="contactTitle">Get in touch</h2></div>
-  <p>Okwui&#39;s Grocery Store is in Otukpo, Benue State, Nigeria.{% if not whatsapp and not contact_phone %} Contact details will appear here soon.{% endif %}</p>
-  <div class="contact-actions">
-    {% if whatsapp %}<a class="btn-primary" style="text-decoration:none" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>{% endif %}
-    {% if contact_phone %}<a class="btn-ghost" style="text-decoration:none" href="tel:{{ contact_phone }}">Call {{ contact_phone }}</a>{% endif %}
+<section class="ogs-section tint" id="faq" aria-labelledby="faqTitle">
+  <div class="wrap">
+    <div class="section-title"><div><div class="ogs-eyebrow">Questions, answered</div><h2 id="faqTitle">Before you order</h2></div></div>
+    <details><summary>Where do you deliver?</summary><p>We deliver in {{ areas|map(attribute="name")|join(", ") if areas else "Otukpo" }}. Free delivery on goods up to &#8358;{{ "{:,}".format(free_delivery_up_to) }}; above that, your area&#39;s fee applies. You see the exact figure before you place an order.</p></details>
+    <details><summary>How can I pay?</summary><p>Pay the rider when your order arrives{% if bank.ready %}, or pay ahead by bank transfer. A pay-ahead order is packed once we confirm your payment{% endif %}. We never ask for card details on this site.</p></details>
+    <details><summary>How do I track my order?</summary><p>Tap Track, then enter your order reference and the phone number you used. You will see where your order is.</p></details>
+    <details><summary>Can I cancel an order?</summary><p>Yes, from My Orders, until it leaves the store.</p></details>
+    <details><summary>What if an item is out of stock?</summary><p>It is marked out of stock and cannot be added to your cart. Items with low stock show how many are left.</p></details>
   </div>
 </section>
 
+<section class="ogs-section" id="contact" aria-labelledby="contactTitle">
+  <div class="wrap">
+    <div class="section-title"><div><div class="ogs-eyebrow">Talk to us</div><h2 id="contactTitle">Get in touch</h2></div></div>
+    <p>Okwui&#39;s Grocery Store is in Otukpo, Benue State, Nigeria.{% if not whatsapp and not contact_phone %} Contact details will appear here soon.{% endif %}</p>
+    <div class="ogs-hero-cta">
+      {% if whatsapp %}<a class="btn-primary" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>{% endif %}
+      {% if contact_phone %}<a class="btn-ghost" href="tel:{{ contact_phone }}">Call {{ contact_phone }}</a>{% endif %}
+    </div>
+  </div>
+</section>
+
+{% if whatsapp %}
+<a class="whatsapp-fab" href="{{ whatsapp }}" target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">💬 <span>Chat on WhatsApp</span></a>
+{% endif %}
+
 {% include "partials/site_footer.html" %}
 
-<button id="backToTop" class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
+<button id="cartFab" class="cart-fab" aria-label="Open cart">🛒<span class="fab-count" id="fabCartCount">0</span></button>
 
+<button id="backToTop" class="back-to-top" type="button" aria-label="Back to top" hidden>↑</button>
 <div id="successToast" class="toast toast-ok" role="status" style="display:none;"></div>
 
 {% include "partials/modals.html" %}

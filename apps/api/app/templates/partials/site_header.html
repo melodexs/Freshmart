@@ -1,33 +1,93 @@
-<header>
-  <div class="topbar">
-    <div class="logo" aria-label="Okwui&#39;s Grocery Store (OGS)"><span class="logo-full">Okwui&#39;s Grocery Store </span><span class="logo-abbr">OGS</span></div>
-    <div class="topbar-spacer"></div>
-    <div id="account-area" class="account-area">{% include "partials/account.html" %}</div>
-    <button class="icon-btn" id="ordersBtn" type="button"
-            hx-get="/ui/orders" hx-target="#ordersList" hx-swap="innerHTML"
-            data-open-modal="ordersOverlay">📦 Orders</button>
-    <button class="icon-btn" id="trackBtn" type="button"
-            hx-get="/ui/track" hx-target="#trackBody" hx-swap="innerHTML"
-            data-open-modal="trackOverlay">🔎 Track</button>
-    <button class="icon-btn" id="cartBtn" type="button">🛒 Cart <span class="cart-count" id="cartCount">0</span></button>
+{# The one Okwui's header, shared by every customer page.
+   On the catalogue page (catalog_page) the search panel filters in place through HTMX;
+   everywhere else it is a normal GET back to the shop, so search always works. #}
+{% set _cat = catalog_page|default(false) %}
+{% set _active = active|default('All') %}
+{% set _bank = bank|default({}) %}
+{% set _areas = areas|default([]) %}
+{% set _free = free_delivery_up_to|default(0) %}
+<header class="ogs-head">
+  <div class="ogs-announce">
+    <div class="wrap">
+      <ul>
+        <li><b>Delivery</b> across {{ _areas|map(attribute="name")|join(", ") if _areas else "Otukpo" }}</li>
+        <li><b>Free delivery</b> up to {{ _free|naira }}</li>
+        <li><b>Pay on Delivery</b>{% if _bank.ready %} or PalmPay bank transfer{% endif %}</li>
+      </ul>
+      <ul>
+        <li><a href="/#track">Track an order</a></li>
+      </ul>
+    </div>
   </div>
-  <div class="search-row"><div class="wrap"><div class="search" id="filters">
-    <input id="searchInput" name="q" placeholder="Search rice, noodles, drinks..." autocomplete="off"
-           hx-get="/ui/products" hx-trigger="input changed delay:200ms, search"
-           hx-target="#catalog" hx-include="#filters">
-    <input type="hidden" id="activeCat" name="cat" value="All">
-    <select id="sortSelect" name="sort" class="sort-select" aria-label="Sort products"
-            hx-get="/ui/products" hx-trigger="change" hx-target="#catalog" hx-include="#filters">
-      <option value="default">Sort: Featured</option>
-      <option value="price-asc">Price: low to high</option>
-      <option value="price-desc">Price: high to low</option>
-      <option value="name">Name: A to Z</option>
-    </select>
-  </div></div></div>
-  <nav class="cats"><div class="wrap" id="catNav">
-    {% for c in categories|default([]) %}
-    <button type="button" class="{{ 'active' if c == active }}" hx-get="/ui/products" hx-vals='{"cat": {{ c|tojson|forceescape }}}'
-            hx-include="#filters" hx-target="#catalog">{{ c }}</button>
-    {% endfor %}
-  </div></nav>
+
+  <div class="wrap ogs-head-main">
+    <button class="ogs-burger" type="button" id="ogsMenuBtn" aria-controls="ogsDrawer" aria-expanded="false" aria-label="Open menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+
+    <a class="ogs-brand" href="/" aria-label="Okwui&#39;s Grocery Store home">
+      <span class="ogs-brand-mark" aria-hidden="true">O</span>
+      <span><span class="ogs-brand-name">Okwui&#39;s</span><span class="ogs-brand-sub">Grocery Store</span></span>
+    </a>
+
+    <form class="ogs-search" id="filters" role="search" action="/" method="get"
+          {% if _cat %}hx-get="/ui/products" hx-target="#catalog" hx-include="#filters"
+          hx-trigger="input changed delay:250ms from:#searchInput, search from:#searchInput, change from:#sortSelect, change from:#minPrice, keyup changed delay:450ms from:#maxPrice"{% endif %}>
+      <input id="searchInput" name="q" type="search" placeholder="Search rice, bread, Coca-Cola, drinks..." autocomplete="off" aria-label="Search products" value="{{ q|default('') }}">
+      <input type="hidden" id="activeCat" name="cat" value="{{ _active }}">
+      <details class="more-filters">
+        <summary>Sort &amp; filter</summary>
+        <div class="more-filters-body">
+          <select id="sortSelect" name="sort" class="sort-select" aria-label="Sort products">
+            <option value="default">Sort: Featured</option>
+            <option value="popular">Most popular</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="name">Name: A to Z</option>
+          </select>
+          <div class="price-filter" aria-label="Price range">
+            <input id="minPrice" name="min" type="number" inputmode="numeric" min="0" placeholder="Min ₦" aria-label="Minimum price">
+            <input id="maxPrice" name="max" type="number" inputmode="numeric" min="0" placeholder="Max ₦" aria-label="Maximum price">
+          </div>
+          <button type="button" class="chip" id="favFilter" aria-pressed="false"
+                  {% if _cat %}hx-get="/ui/products" hx-vals='{"favs":"1"}' hx-target="#catalog" hx-include="#filters"{% endif %}>♡ <span>Favourites</span></button>
+        </div>
+      </details>
+      <button class="ogs-search-go" type="submit" aria-label="Search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+    </form>
+
+    <div class="ogs-actions">
+      <div id="account-area" class="account-area">{% include "partials/account.html" %}</div>
+      <button class="icon-btn" id="ordersBtn" type="button"
+              hx-get="/ui/orders" hx-target="#ordersList" hx-swap="innerHTML" data-open-modal="ordersOverlay">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 8.5 12 4l8.5 4.5v7L12 20l-8.5-4.5z"/><path d="M3.5 8.5 12 13l8.5-4.5M12 13v7"/></svg>
+        <span>Orders</span></button>
+      <button class="icon-btn" id="trackBtn" type="button"
+              hx-get="/ui/track" hx-target="#trackBody" hx-swap="innerHTML" data-open-modal="trackOverlay">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+        <span>Track</span></button>
+      <button class="icon-btn" id="cartBtn" type="button" aria-label="Open cart">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h2l2.2 10.5a2 2 0 0 0 2 1.5h7.3a2 2 0 0 0 2-1.6L21 8H7"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
+        <span>Cart</span> <span class="cart-count" id="cartCount">0</span></button>
+    </div>
+  </div>
+
+  <nav class="ogs-nav" aria-label="Departments">
+    <div class="wrap">
+      <a class="ogs-nav-all{% if _active == 'All' %} is-active{% endif %}" href="/#catalog">All categories</a>
+      <span class="ogs-nav-sep" aria-hidden="true"></span>
+      {% for c in categories|default([]) if c != 'All' %}
+        {% if _cat %}
+          <button type="button" class="{% if _active == c %}is-active{% endif %}"
+                  hx-get="/ui/products" hx-vals='{"cat": {{ c|tojson|forceescape }}}' hx-include="#filters"
+                  hx-target="#catalog" data-scroll="#catalog">{{ c }}</button>
+        {% else %}
+          <a href="/?cat={{ c|urlencode }}#catalog" class="{% if _active == c %}is-active{% endif %}">{{ c }}</a>
+        {% endif %}
+      {% endfor %}
+      <a class="ogs-nav-offers" href="/#offers">Special offers</a>
+    </div>
+  </nav>
 </header>

@@ -1,0 +1,30 @@
+{# Department sidebar. Departments come from real catalogue counts; the sub-lists are the
+   real sub-types present in the catalogue. Nothing here is invented or hardcoded. #}
+<aside class="dept-sidebar" aria-label="Departments">
+  <h2>Departments</h2>
+  <ul class="dept-list">
+    <li class="dept-item{% if active|default('All') == 'All' %} is-active{% endif %}">
+      <button type="button" hx-get="/ui/products" hx-vals='{"cat": "All"}' hx-include="#filters" hx-target="#catalog" data-scroll="#catalog">
+        <span>All products</span><span class="dept-count">{{ product_total|default('') }}</span></button>
+    </li>
+    {% for d in departments|default([]) %}
+    <li class="dept-item{% if active|default('All') == d.name %} is-active{% endif %}">
+      <button type="button" hx-get="/ui/products" hx-vals='{"cat": {{ d.name|tojson|forceescape }}}' hx-include="#filters" hx-target="#catalog" data-scroll="#catalog">
+        <span>{{ d.name }}</span><span class="dept-count">{{ d.count }}</span></button>
+      {% if d.subs %}
+      <details{% if active|default('All') == d.name %} open{% endif %}>
+        <summary class="sr">Sub-types of {{ d.name }}</summary>
+        <ul class="dept-subs">
+          {% for s in d.subs %}
+          <li><a href="#catalog" class="{% if active_sub|default('') == s.name %}is-active{% endif %}"
+                 hx-get="/ui/products" hx-vals='{"cat": {{ d.name|tojson|forceescape }}, "sub": {{ s.name|tojson|forceescape }}}'
+                 hx-include="#filters" hx-target="#catalog" data-scroll="#catalog">
+            <span>{{ s.name }}</span><span>{{ s.count }}</span></a></li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</aside>

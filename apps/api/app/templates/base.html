@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}Okwui&#39;s Grocery Store (OGS) — Grocery Delivery in Otukpo{% endblock %}</title>
 <meta name="description" content="Order rice, garri, beans, drinks, snacks and household basics from Okwui&#39;s Grocery Store (OGS). Delivered across Otukpo. Pay on delivery or pay ahead.">
-<meta name="theme-color" content="#1f3d2e">
+<meta name="theme-color" content="#064B2B">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Okwui&#39;s Grocery Store (OGS)">
 <meta property="og:title" content="Okwui&#39;s Grocery Store (OGS) — Grocery Delivery in Otukpo">
@@ -14,12 +14,14 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/styles.css">
 <link rel="stylesheet" href="/static/premium.css">
+<link rel="stylesheet" href="/static/brand.css">
 <link rel="preload" href="/static/fonts/Fraunces-normal-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/Inter-normal-400.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 <a class="skip-link" href="#catalog">Skip to products</a>
 {% block body %}{% endblock %}
+{% include "partials/ogs_drawer.html" %}
 <script src="/static/vendor/htmx.min.js"></script>
 {% block scripts %}<script type="module" src="/static/js/main.js"></script>{% endblock %}
 <script src="/static/js/premium.js" defer></script>
